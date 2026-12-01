@@ -3574,7 +3574,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get museSyncBackground =>
-      '打开应用时同步，Android 后台约每 15 分钟尝试一次，实际时间由系统安排。付款方式写入备注；新账单使用「无账户」。已导入记录的修正保留其原账本。读取密钥由 Android Keystore 加密，独立于账单备份。初始化会关闭同步。';
+      '打开应用时同步，Android 后台约每 15 分钟尝试一次，实际时间由系统安排。付款方式写入备注。新支出从所选账本的默认账户扣款；没有可用默认账户时记为「无账户」。已导入记录的修正保留原账本和账户。读取密钥由 Android Keystore 加密，独立于账单备份。初始化会关闭同步。';
 
   @override
   String get museSyncBook => '新账单保存到账本';

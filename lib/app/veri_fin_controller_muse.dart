@@ -125,6 +125,7 @@ mixin _ControllerMuse on _ControllerState, _ControllerOps {
     final updates = <LedgerEntry>[];
     final missingCategories = <EntryType>{};
     final ids = <String>{};
+    final defaultAccountId = _defaultAccountIdForBook(config.bookId) ?? '';
     for (final row in rows) {
       if (row is! Map ||
           row['id'] is! String ||
@@ -186,7 +187,7 @@ mixin _ControllerMuse on _ControllerState, _ControllerOps {
               type: type,
               amount: amount,
               categoryId: categoryId,
-              accountId: '',
+              accountId: type == EntryType.expense ? defaultAccountId : '',
               note: note,
               occurredAt: stamp.toLocal(),
             ),

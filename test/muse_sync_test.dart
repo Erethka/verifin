@@ -287,6 +287,42 @@ void main() {
     expect(await repo.loadEntries(), hasLength(1));
   });
 
+  test('Muse expenses debit the destination ledger default account', () async {
+    final kv = store();
+    final repo = InMemoryLedgerRepository();
+    final controller = await VeriFinController.create(kv, repository: repo);
+    const allowance = Account(
+      id: 'weekly-allowance',
+      bookId: 'default',
+      name: 'Weekly budget',
+      type: AccountType.onlinePayment,
+      groupId: null,
+      initialBalance: 300,
+      iconCode: 'wallet',
+      note: '',
+      includeInAssets: true,
+      hidden: false,
+    );
+    controller.addAccount(allowance);
+    controller.setDefaultAccountId(allowance.id);
+    controller.addLedgerBook('Other ledger');
+    await controller.flushPendingWrites();
+
+    final restarted = await VeriFinController.create(kv, repository: repo);
+    expect(restarted.activeBook.id, isNot(config.bookId));
+    await restarted.syncMuseBills(fetch: (_, _) async => page());
+    expect((await repo.loadEntries()).single.accountId, allowance.id);
+    expect(restarted.accountBalance(allowance), 287.5);
+
+    restarted.switchLedgerBook(config.bookId);
+    restarted.setDefaultAccountId(null);
+    await restarted.syncMuseBills(
+      fetch: (_, _) async => page(amount: '19.90', cursor: 2),
+    );
+    expect(restarted.entries.single.accountId, allowance.id);
+    expect(restarted.accountBalance(allowance), closeTo(280.1, 0.0001));
+  });
+
   test(
     'validates the whole page before importing and rejects stream changes',
     () async {

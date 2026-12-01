@@ -3661,7 +3661,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get museSyncBackground =>
-      'Sync runs when the app opens and approximately every 15 minutes in the Android background, subject to system scheduling. Payment methods go in notes. New bills use no account. Corrections retain the original ledger. Android Keystore encrypts the read credential separately from ledger backups. Reset disables sync.';
+      'Sync runs when the app opens and approximately every 15 minutes in the Android background, subject to system scheduling. Payment methods go in notes. New expenses use the default account of the destination ledger when available. Corrections retain the original ledger and account. Android Keystore encrypts the read credential separately from ledger backups. Reset disables sync.';
 
   @override
   String get museSyncBook => 'Ledger for new bills';

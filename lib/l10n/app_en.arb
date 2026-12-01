@@ -1356,7 +1356,7 @@
   },
   "budgetOverrideClear": "Clear this month's custom amount",
   "budgetCycleNotSet": "Not set",
-  "museSyncBackground": "Sync runs when the app opens and approximately every 15 minutes in the Android background, subject to system scheduling. Payment methods go in notes. New bills use no account. Corrections retain the original ledger. Android Keystore encrypts the read credential separately from ledger backups. Reset disables sync.",
+  "museSyncBackground": "Sync runs when the app opens and approximately every 15 minutes in the Android background, subject to system scheduling. Payment methods go in notes. New expenses use the default account of the destination ledger when available. Corrections retain the original ledger and account. Android Keystore encrypts the read credential separately from ledger backups. Reset disables sync.",
   "museSyncBook": "Ledger for new bills",
   "museSyncDescription": "Muse submits individual bills to your HTTPS service. VeriFin imports them and updates corrections using stable IDs.",
   "museSyncDone": "Bill synchronization completed",
