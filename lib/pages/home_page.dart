@@ -855,13 +855,16 @@ class _IncomeExpenseStatsPageState extends State<IncomeExpenseStatsPage> {
               ),
               const SizedBox(height: 8),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 8,
                 children: <Widget>[
-                  MonthSwitcher(
-                    label: _rangeLabel(l10n, window),
-                    onPrevious: () => _shiftFocus(-1),
-                    onNext: () => _shiftFocus(1),
+                  Flexible(
+                    child: MonthSwitcher(
+                      label: _rangeLabel(l10n, window),
+                      onPrevious: () => _shiftFocus(-1),
+                      onNext: () => _shiftFocus(1),
+                    ),
                   ),
-                  const Spacer(),
                   FilterPill(label: _type.label(l10n), onTap: _pickEntryType),
                 ],
               ),
