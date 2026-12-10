@@ -1,5 +1,11 @@
 part of 'veri_fin_controller.dart';
 
+class _MuseAccountMismatch implements Exception {
+  const _MuseAccountMismatch(this.name);
+
+  final String name;
+}
+
 mixin _ControllerMuse on _ControllerState, _ControllerOps {
   Future<int>? _museSync;
   String? _museSyncError;
@@ -7,10 +13,13 @@ mixin _ControllerMuse on _ControllerState, _ControllerOps {
   MuseSyncConfig get museSyncConfig => _museSyncConfig;
   String? get museSyncError => _museSyncError;
 
-  void reportMuseSyncError() {
+  void reportMuseSyncError([Object? error]) {
     // Transport exceptions can embed URLs or credentials. Keep diagnostics fixed.
     _logger?.error('Muse synchronization failed', source: 'muse_sync');
-    _museSyncError = l10nForPreference(_localePreference).museSyncError;
+    final l10n = l10nForPreference(_localePreference);
+    _museSyncError = error is _MuseAccountMismatch
+        ? l10n.museSyncAccountMismatch(error.name)
+        : l10n.museSyncError;
     notifyListeners();
   }
 
@@ -125,14 +134,17 @@ mixin _ControllerMuse on _ControllerState, _ControllerOps {
     final updates = <LedgerEntry>[];
     final missingCategories = <EntryType>{};
     final ids = <String>{};
-    final defaultAccountId = _defaultAccountIdForBook(config.bookId) ?? '';
+    final transferCategoryId = _categories
+        .where((category) => category.type == EntryType.transfer)
+        .firstOrNull
+        ?.id;
     for (final row in rows) {
       if (row is! Map ||
           row['id'] is! String ||
           !RegExp(r'^[A-Za-z0-9_-]{1,80}$').hasMatch(row['id'] as String) ||
           !ids.add(row['id'] as String) ||
           row['currency'] != 'CNY' ||
-          !['expense', 'income'].contains(row['type'])) {
+          !['expense', 'income', 'transfer'].contains(row['type'])) {
         throw const FormatException('Invalid sync entry');
       }
       final rawAmount = row['amount'];
@@ -148,21 +160,52 @@ mixin _ControllerMuse on _ControllerState, _ControllerOps {
           !RegExp(r'(Z|[+-]\d{2}:\d{2})$').hasMatch(date as String)) {
         throw const FormatException('Invalid sync amount or timestamp');
       }
-      for (final field in ['category', 'merchant', 'payment_method', 'note']) {
+      for (final field in [
+        'category',
+        'merchant',
+        'payment_method',
+        'note',
+        'account',
+        'to_account',
+      ]) {
         final value = row[field];
         if (value != null && (value is! String || value.length > 1000)) {
           throw const FormatException('Invalid sync text');
         }
       }
-      final type = row['type'] == 'expense'
-          ? EntryType.expense
-          : EntryType.income;
+      final type = EntryType.fromStorage(row['type'] as String);
+      final isTransfer = type == EntryType.transfer;
+      final accountName = (row['account'] as String?)?.trim();
+      final toAccountName = (row['to_account'] as String?)?.trim();
+      if (accountName == '' ||
+          (isTransfer &&
+              (accountName == null ||
+                  toAccountName == null ||
+                  toAccountName.isEmpty ||
+                  accountName == toAccountName)) ||
+          (!isTransfer && toAccountName != null)) {
+        throw const FormatException('Invalid sync accounts');
+      }
       final id = 'muse_${stream}_${row['id']}';
       final index = _entries.indexWhere((entry) => entry.id == id);
       final existing = index < 0 ? null : _entries[index];
+      final bookId = existing?.bookId ?? config.bookId;
+      final existingAccountId = existing?.type == EntryType.transfer
+          ? null
+          : existing?.accountId;
+      final accountId = accountName != null
+          ? _museAccountId(bookId, accountName)
+          : existingAccountId ??
+                (type == EntryType.expense
+                    ? _defaultAccountIdForBook(bookId) ?? ''
+                    : '');
+      final toAccountId = toAccountName == null
+          ? null
+          : _museAccountId(bookId, toAccountName);
       final categoryId =
           _matchMuseCategory(row['category'] as String?, type) ??
           (existing?.type == type ? existing?.categoryId : null) ??
+          (isTransfer ? transferCategoryId : null) ??
           uncategorizedCategoryId(type);
       if (!_categories.any((category) => category.id == categoryId)) {
         missingCategories.add(type);
@@ -178,6 +221,11 @@ mixin _ControllerMuse on _ControllerState, _ControllerOps {
               type: type,
               amount: amount,
               categoryId: categoryId,
+              accountId: accountId,
+              toAccountId: toAccountId,
+              clearToAccountId: !isTransfer,
+              fee: isTransfer ? null : 0,
+              reimbursable: type == EntryType.expense ? null : false,
               note: note,
               occurredAt: stamp.toLocal(),
             ) ??
@@ -187,7 +235,8 @@ mixin _ControllerMuse on _ControllerState, _ControllerOps {
               type: type,
               amount: amount,
               categoryId: categoryId,
-              accountId: type == EntryType.expense ? defaultAccountId : '',
+              accountId: accountId,
+              toAccountId: toAccountId,
               note: note,
               occurredAt: stamp.toLocal(),
             ),
@@ -225,6 +274,16 @@ mixin _ControllerMuse on _ControllerState, _ControllerOps {
     }
     if (updates.isNotEmpty) onEntryAdded?.call();
     return updates.length;
+  }
+
+  String _museAccountId(String bookId, String name) {
+    final matches = _accounts.where(
+      (account) =>
+          account.bookId == bookId && !account.hidden && account.name == name,
+    );
+    final id = matches.singleOrNull?.id;
+    if (id == null) throw _MuseAccountMismatch(name);
+    return id;
   }
 
   String? _matchMuseCategory(String? name, EntryType type) {

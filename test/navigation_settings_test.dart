@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:verifin/app/app_version.dart';
+import 'package:verifin/app/build_config.dart';
 import 'package:verifin/app/models.dart';
+import 'package:verifin/app/veri_fin_scope.dart';
 import 'package:verifin/local_storage/local_storage.dart';
+import 'package:verifin/pages/settings_page.dart';
 
 import 'support/test_harness.dart';
 
@@ -37,8 +41,11 @@ void main() {
     expect(find.text('触感反馈'), findsOneWidget);
     expect(find.text('同步方式'), findsNothing);
     expect(find.text('Android 打包'), findsNothing);
-    await tester.scrollUntilVisible(find.text('VeriFin $appVersionLabel'), 120);
-    expect(find.text('VeriFin $appVersionLabel'), findsOneWidget);
+    final version = kMusePreview
+        ? 'Muse Preview #$kMusePreviewBuild'
+        : appVersionLabel;
+    await tester.scrollUntilVisible(find.text('VeriFin $version'), 120);
+    expect(find.text('VeriFin $version'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('主题模式'), -120);
     await tester.pumpAndSettle();
@@ -50,6 +57,54 @@ void main() {
     expect(find.text('主题模式'), findsOneWidget);
     expect(find.text('深色'), findsOneWidget);
   });
+
+  testWidgets('checks for updates and downloads from settings', (
+    WidgetTester tester,
+  ) async {
+    const channel = MethodChannel('verifin/app');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    final previewBuild = (kMusePreviewBuild + 1).toString();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return {
+        'status': call.method == 'checkLatestRelease'
+            ? 'available'
+            : 'installing',
+        'latestVersion': kMusePreview ? previewBuild : 'v1.99.0',
+        'isPrerelease': kMusePreview,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: await makeController(),
+        child: zhMaterialApp(home: const SettingsPage()),
+      ),
+    );
+
+    final check = find.text('检查更新');
+    await tester.scrollUntilVisible(check, 120);
+    await tester.ensureVisible(check);
+    await tester.pumpAndSettle();
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('包含预发布版本（Beta）'),
+      kMusePreview ? findsNothing : findsOneWidget,
+    );
+    expect(
+      find.text(kMusePreview ? 'Muse Preview #$previewBuild' : 'v1.99.0'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('下载新版本'));
+    await tester.pumpAndSettle();
+    expect(find.text('立即安装'), findsOneWidget);
+    expect(calls.map((call) => call.method), [
+      'checkLatestRelease',
+      'downloadLatestUpdate',
+    ]);
+  }, skip: !kSelfUpdateEnabled);
 
   testWidgets('changes language preference and persists across restart', (
     WidgetTester tester,

@@ -14,6 +14,8 @@ Android 安装包不在本机打包；最终 APK/AAB 由 GitHub CI 负责生成�
 
 **发版必须经用户明确同意**：只有用户明说「发布 patch/minor/major 版本」之类时才发版，绝不擅自发版（打标签触发 CI、不可逆）。发版前先把 `CHANGELOG.md` 顶部的 `## [Unreleased]` 段改名为本次版本号加日期，并在其上新开一个空的 `## [Unreleased]`，随发版提交一起提交，再跑 `scripts/publish.sh`。
 
+Muse 预览在线更新使用独立的 `muse-preview` 预发布 Release。经用户明确同意发布 Muse 预览后，才将目标提交推送到 `preview/muse-publish` 触发上传。其余预览分支只生成工作流附件。预览 APK 维持 `top.talyra42.verifin.musepreview` 包名及既有签名，并使用 CI 递增的 Android 构建号。
+
 ## 代码风格与命名规范
 遵循 Dart 默认格式和 `analysis_options.yaml` 中启用的 `flutter_lints`。提交前使用 `dart format .` 格式化代码。使用两个空格缩进。Dart 文件使用 `snake_case.dart`，类和 Widget 使用 `UpperCamelCase`，私有成员使用前导下划线。优先保持 Widget 简洁，只有出现明确复用或复杂度上升时再抽取组件。
 

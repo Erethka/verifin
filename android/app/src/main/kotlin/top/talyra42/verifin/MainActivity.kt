@@ -16,6 +16,7 @@ import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.documentfile.provider.DocumentFile
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -299,9 +300,11 @@ class MainActivity : FlutterFragmentActivity() {
     /// 重新拉起对「已下载」APK 的安装（用户在系统安装页点错取消后可再次触发，无需重下）。
     /// 找不到已下载文件时回 noAsset，供 Flutter 侧回退到重新下载。
     private fun installDownloadedUpdate(result: MethodChannel.Result) {
-        val currentVersion = BuildConfig.VERSION_NAME
+        val currentVersion = currentUpdateVersion
         val apkFile = downloadedApkFile()
-        if (apkFile == null) {
+        // 文件名形如 verifin-v1.2.3.apk，Muse 预览包使用构建号。
+        val latestTag = apkFile?.name?.removePrefix("verifin-")?.removeSuffix(".apk")
+        if (apkFile == null || latestTag == null || !matchesPreviewPackage(apkFile, latestTag)) {
             result.success(
                 mapOf(
                     "status" to "noAsset",
@@ -311,8 +314,6 @@ class MainActivity : FlutterFragmentActivity() {
             )
             return
         }
-        // 文件名形如 verifin-v1.2.3.apk，回带版本号让弹窗版本行保持正确。
-        val latestTag = apkFile.name.removePrefix("verifin-").removeSuffix(".apk")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !packageManager.canRequestPackageInstalls()
         ) {
@@ -353,13 +354,19 @@ class MainActivity : FlutterFragmentActivity() {
             ?.firstOrNull { it.isFile && it.name.endsWith(".apk", ignoreCase = true) && it.length() > 0 }
     }
 
-    private fun checkLatestReleaseInfo(includePrerelease: Boolean): Map<String, Any> {
-        val release = resolveRelease(includePrerelease)
-        val latestTag = release.optString("tag_name")
-        val latestVersion = latestTag.removePrefix("v")
-        val isPrerelease = release.optBoolean("prerelease")
-        val currentVersion = BuildConfig.VERSION_NAME
-        if (latestVersion.isBlank()) {
+    private val isMusePreview: Boolean get() = packageName == MusePreviewUpdates.applicationId
+
+    private val currentUpdateVersion: String
+        get() = if (isMusePreview) "Muse Preview #${BuildConfig.VERSION_CODE}" else BuildConfig.VERSION_NAME
+
+    private fun checkLatestReleaseInfo(includePrerelease: Boolean): Map<String, Any> =
+        describeUpdate(resolveUpdate(includePrerelease))
+
+    private fun describeUpdate(update: AppUpdateTarget): Map<String, Any> {
+        val latestTag = update.version
+        val latestLabel = if (isMusePreview) "Muse Preview #$latestTag" else latestTag
+        val currentVersion = currentUpdateVersion
+        if (latestTag.removePrefix("v").isBlank()) {
             return mapOf(
                 "status" to "error",
                 "message" to "没有读取到最新版本号。",
@@ -367,27 +374,47 @@ class MainActivity : FlutterFragmentActivity() {
                 "latestVersion" to latestTag,
             )
         }
-        if (!isNewerVersion(latestVersion, currentVersion)) {
+        if (!update.newer) {
             return mapOf(
                 "status" to "upToDate",
-                "message" to "当前已经是最新版本：v$currentVersion。",
+                "message" to "当前已经是最新版本：${if (isMusePreview) currentVersion else "v$currentVersion"}。",
                 "currentVersion" to currentVersion,
                 "latestVersion" to latestTag,
             )
         }
-        findApkAssetUrl(release)
-            ?: return mapOf(
+        if (update.apkUrl == null) {
+            return mapOf(
                 "status" to "noAsset",
-                "message" to "发现 $latestTag，但 Release 中没有可安装的 APK。",
+                "message" to "发现 $latestLabel，但 Release 中没有可安装的 APK。",
                 "currentVersion" to currentVersion,
                 "latestVersion" to latestTag,
             )
+        }
         return mapOf(
             "status" to "available",
-            "message" to "发现新版本 $latestTag，可以下载并安装。",
+            "message" to "发现新版本 $latestLabel，可以下载并安装。",
             "currentVersion" to currentVersion,
             "latestVersion" to latestTag,
-            "isPrerelease" to isPrerelease,
+            "isPrerelease" to update.prerelease,
+        )
+    }
+
+    private fun resolveUpdate(includePrerelease: Boolean): AppUpdateTarget {
+        if (isMusePreview) {
+            val body = fetchGithubJson(MUSE_PREVIEW_RELEASE_API_URL, allowMissing = true)
+            val assets = body?.let { JSONObject(it).optJSONArray("assets") }
+            val candidate = assets?.let(MusePreviewUpdates::latestAsset)
+            val code = candidate?.versionCode ?: BuildConfig.VERSION_CODE
+            return AppUpdateTarget(code.toString(), code > BuildConfig.VERSION_CODE, candidate?.url, true)
+        }
+        val release = resolveRelease(includePrerelease)
+        val latestTag = release.optString("tag_name")
+        val latestVersion = latestTag.removePrefix("v")
+        return AppUpdateTarget(
+            latestTag,
+            latestVersion.isNotBlank() && isNewerVersion(latestVersion, BuildConfig.VERSION_NAME),
+            findApkAssetUrl(release),
+            release.optBoolean("prerelease"),
         )
     }
 
@@ -402,7 +429,7 @@ class MainActivity : FlutterFragmentActivity() {
         var bestVersion = ""
         for (index in 0 until releases.length()) {
             val release = releases.optJSONObject(index) ?: continue
-            if (release.optBoolean("draft")) {
+            if (release.optBoolean("draft") || release.optString("tag_name") == MusePreviewUpdates.releaseTag) {
                 continue
             }
             val version = release.optString("tag_name").removePrefix("v")
@@ -419,26 +446,12 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun downloadLatestReleaseAndInstall(includePrerelease: Boolean): Map<String, Any> {
-        val release = resolveRelease(includePrerelease)
-        val latestTag = release.optString("tag_name")
-        val latestVersion = latestTag.removePrefix("v")
-        val currentVersion = BuildConfig.VERSION_NAME
-        if (latestVersion.isBlank()) {
-            return mapOf(
-                "status" to "error",
-                "message" to "没有读取到最新版本号。",
-                "currentVersion" to currentVersion,
-                "latestVersion" to latestTag,
-            )
-        }
-        if (!isNewerVersion(latestVersion, currentVersion)) {
-            return mapOf(
-                "status" to "upToDate",
-                "message" to "当前已经是最新版本：v$currentVersion。",
-                "currentVersion" to currentVersion,
-                "latestVersion" to latestTag,
-            )
-        }
+        val update = resolveUpdate(includePrerelease)
+        val apkUrl = update.apkUrl
+        if (!update.newer || apkUrl == null) return describeUpdate(update)
+        val latestTag = update.version
+        val latestLabel = if (isMusePreview) "Muse Preview #$latestTag" else latestTag
+        val currentVersion = currentUpdateVersion
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !packageManager.canRequestPackageInstalls()
         ) {
@@ -455,28 +468,32 @@ class MainActivity : FlutterFragmentActivity() {
                 "latestVersion" to latestTag,
             )
         }
-        val apkUrl = findApkAssetUrl(release)
-            ?: return mapOf(
-                "status" to "noAsset",
-                "message" to "发现 $latestTag，但 Release 中没有可安装的 APK。",
-                "currentVersion" to currentVersion,
-                "latestVersion" to latestTag,
-            )
         val apkFile = downloadApk(apkUrl, latestTag)
+        if (!matchesPreviewPackage(apkFile, latestTag)) {
+            apkFile.delete()
+            throw IllegalStateException("下载的安装包与 Muse 预览版的包名或版本不符。")
+        }
         startApkInstall(apkFile)
         return mapOf(
             "status" to "installing",
-            "message" to "发现 $latestTag，已下载并打开安装确认。",
+            "message" to "发现 $latestLabel，已下载并打开安装确认。",
             "currentVersion" to currentVersion,
             "latestVersion" to latestTag,
         )
     }
 
-    private fun fetchLatestRelease(): JSONObject = JSONObject(fetchGithubJson(RELEASE_API_URL))
+    private fun matchesPreviewPackage(apkFile: File, version: String): Boolean {
+        if (!isMusePreview) return true
+        val info = packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0) ?: return false
+        val code = PackageInfoCompat.getLongVersionCode(info)
+        return info.packageName == packageName && code.toString() == version && code > BuildConfig.VERSION_CODE
+    }
 
-    private fun fetchReleaseList(): JSONArray = JSONArray(fetchGithubJson(RELEASE_LIST_API_URL))
+    private fun fetchLatestRelease(): JSONObject = JSONObject(checkNotNull(fetchGithubJson(RELEASE_API_URL)))
 
-    private fun fetchGithubJson(urlString: String): String {
+    private fun fetchReleaseList(): JSONArray = JSONArray(checkNotNull(fetchGithubJson(RELEASE_LIST_API_URL)))
+
+    private fun fetchGithubJson(urlString: String, allowMissing: Boolean = false): String? {
         val connection = URL(urlString).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
         connection.setRequestProperty("Accept", "application/vnd.github+json")
@@ -488,6 +505,7 @@ class MainActivity : FlutterFragmentActivity() {
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
         connection.disconnect()
+        if (allowMissing && code == 404) return null
         if (code !in 200..299) {
             throw IllegalStateException("GitHub Release 查询失败：HTTP $code")
         }
@@ -920,6 +938,13 @@ class MainActivity : FlutterFragmentActivity() {
         val result: MethodChannel.Result,
     )
 
+    private data class AppUpdateTarget(
+        val version: String,
+        val newer: Boolean,
+        val apkUrl: String?,
+        val prerelease: Boolean,
+    )
+
     companion object {
         const val ACTION_QUICK_ENTRY = "top.talyra42.verifin.action.QUICK_ENTRY"
 
@@ -939,5 +964,7 @@ class MainActivity : FlutterFragmentActivity() {
         // 预发布检查用列表端点：/releases/latest 天然排除预发布，需拉列表自行筛选。
         private const val RELEASE_LIST_API_URL =
             "https://api.github.com/repos/Erethka/verifin/releases?per_page=20"
+        private const val MUSE_PREVIEW_RELEASE_API_URL =
+            "https://api.github.com/repos/Erethka/verifin/releases/tags/${MusePreviewUpdates.releaseTag}"
     }
 }

@@ -18,6 +18,10 @@ import 'legal_pages.dart';
 import 'reminder_settings_page.dart';
 import 'sheets.dart';
 
+const _settingsVersionLabel = kMusePreview
+    ? 'Muse Preview #$kMusePreviewBuild'
+    : appVersionLabel;
+
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
@@ -233,7 +237,7 @@ class SettingsPage extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                'VeriFin $appVersionLabel',
+                'VeriFin $_settingsVersionLabel',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: Theme.of(
@@ -396,7 +400,7 @@ class _UpdateCheckDialogState extends State<_UpdateCheckDialog> {
 
   Future<void> _download() async {
     // 预发布版本下载前先提示不稳定风险，用户确认后再继续。
-    if (_result?.isPrerelease ?? false) {
+    if (!kMusePreview && (_result?.isPrerelease ?? false)) {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -466,7 +470,7 @@ class _UpdateCheckDialogState extends State<_UpdateCheckDialog> {
           children: <Widget>[
             _VersionInfoRow(
               label: AppLocalizations.of(context).currentVersion,
-              value: appVersionLabel,
+              value: _settingsVersionLabel,
             ),
             const SizedBox(height: 8),
             _VersionInfoRow(
@@ -498,7 +502,9 @@ class _UpdateCheckDialogState extends State<_UpdateCheckDialog> {
                   ).colorScheme.onSurface.withValues(alpha: 0.72),
                 ),
               ),
-            if (hasUpdate && (result?.isPrerelease ?? false)) ...<Widget>[
+            if (!kMusePreview &&
+                hasUpdate &&
+                (result?.isPrerelease ?? false)) ...<Widget>[
               const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,27 +554,29 @@ class _UpdateCheckDialogState extends State<_UpdateCheckDialog> {
                 },
               ),
             ],
-            const SizedBox(height: 6),
-            const Divider(height: 18),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    AppLocalizations.of(context).includePrereleaseLabel,
-                    style: Theme.of(context).textTheme.bodyMedium,
+            if (!kMusePreview) ...<Widget>[
+              const SizedBox(height: 6),
+              const Divider(height: 18),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      AppLocalizations.of(context).includePrereleaseLabel,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ),
-                ),
-                Switch(
-                  value: _includePrerelease,
-                  onChanged: (_checking || _downloading)
-                      ? null
-                      : (value) {
-                          setState(() => _includePrerelease = value);
-                          _check();
-                        },
-                ),
-              ],
-            ),
+                  Switch(
+                    value: _includePrerelease,
+                    onChanged: (_checking || _downloading)
+                        ? null
+                        : (value) {
+                            setState(() => _includePrerelease = value);
+                            _check();
+                          },
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -611,6 +619,7 @@ class _UpdateCheckDialogState extends State<_UpdateCheckDialog> {
     if (latest.isEmpty) {
       return '--';
     }
+    if (kMusePreview) return 'Muse Preview #$latest';
     return latest.startsWith('v') ? latest : 'v$latest';
   }
 }

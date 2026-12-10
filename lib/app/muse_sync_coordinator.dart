@@ -23,8 +23,8 @@ class MuseSyncCoordinator {
       unawaited(sync());
     } on MissingPluginException {
       // Widget test hosts do not run Android jobs.
-    } catch (_) {
-      controller.reportMuseSyncError();
+    } catch (error) {
+      controller.reportMuseSyncError(error);
     }
   }
 
@@ -32,8 +32,8 @@ class MuseSyncCoordinator {
     try {
       await controller.syncMuseBills();
       return true;
-    } catch (_) {
-      controller.reportMuseSyncError();
+    } catch (error) {
+      controller.reportMuseSyncError(error);
       return false;
     }
   }

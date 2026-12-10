@@ -36,7 +36,7 @@
 
 ### 📒 记账
 
-- **Muse 账单同步**（可选，默认关闭）支持将专用对话中整理的逐笔账单，经自建 HTTPS 服务同步进账本。新支出使用所选账本的默认付款账户。固定编号用于去重和修正，手机使用独立读取密钥，并支持 Android 后台同步。部署与连接器配置见 [Muse 账单同步](docs/muse-sync.md)。
+- **Muse 账单同步**（可选，默认关闭）支持将专用对话中整理的逐笔收支和账户间转账，经自建 HTTPS 服务同步进账本。可以指定入账账户，普通支出使用所选账本的默认付款账户。固定编号用于去重和修正，手机使用独立读取密钥，并支持 Android 后台同步。部署、连接器配置和工资分配示例见 [Muse 账单同步](docs/muse-sync.md)。
 
 - 首页 FAB 数字键盘**快速记账**，支持支出 / 收入 / 转账三种类型；可选**「无账户」**只记金额、不计入任何账户余额；数字键盘支持**四则运算算式**（如 `500+800`），实时显示结果、算式不完整时提示；
 - **默认付款账户**：在「我的 → 设置」或账户详情页把某账户设为默认，记账时（含 AI 未识别到账户时）自动预选它，每个账本各自设置；
@@ -115,6 +115,10 @@ Android 包名 `top.talyra42.verifin`。本地不构建交付 APK——正式安
 ## 📦 构建与发布
 
 测试安装包由 GitHub Actions 的 `Android Preview` 工作流生成，推送 `preview/**` 分支或手动运行时构建。预览应用名为 `VeriFin Muse Preview`，独立包名为 `top.talyra42.verifin.musepreview`，使用独立账本存储。构建产物位于 Actions 的 `verifin-muse-preview-arm64` 附件中，保留 14 天。
+
+Muse 预览版可在「我的 → 设置 → 关于 → 检查更新」从固定的 `muse-preview` GitHub Release 下载新版，随后在 Android 系统安装页确认覆盖安装。此前关闭了自更新的预览版需先手动覆盖安装一次支持更新的版本。同包名、同签名的覆盖安装会保留手机账本和同步配置。
+
+经明确同意发布 Muse 预览后，将要发布的提交推送到 `preview/muse-publish`。工作流验证 APK 签名、包名、构建号及安装权限后，把版本化 APK 加入 `muse-preview` 预发布 Release。手机按 Android 构建号选择最新可用安装包，正式版继续使用 `vX.Y.Z` Release。
 
 - CI（`.github/workflows/flutter.yml`）只在推送 `vX.Y.Z` 标签时触发：analyze → test → `flutter build apk --release --target-platform android-arm64 --flavor github` + `flutter build appbundle --release --flavor play --dart-define=SELF_UPDATE=false` → 创建 GitHub Release（APK 命名 `verifin-vX.Y.Z-arm64-短提交号.apk`，AAB 命名 `verifin-vX.Y.Z-短提交号.aab`）。自建分发的**安装包只出 arm64-v8a 单架构 APK**（覆盖 2019 年后绝大多数机型、比 universal 约减半；极老 32 位设备装不了）；AAB 含全部 ABI，供 Google Play 上架用（由 Play 按设备分发）。release 开启 R8 代码/资源裁剪，反射依赖点由 `android/app/proguard-rules.pro` 的 keep 规则保护。
 - **分发渠道 flavor（`github` / `play`）**：应用内自更新（下载 GitHub Release 安装包自动更新）只用于 GitHub 自分发的 `github` flavor；Google Play 政策禁止应用自下载 APK 更新，故 `play` flavor 移除 `REQUEST_INSTALL_PACKAGES` 权限并隐藏「检查更新」入口。**本地 Android 构建/运行需带 `--flavor github`。**

@@ -4,11 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:verifin/app/ledger_math.dart';
 import 'package:verifin/app/models.dart';
 import 'package:verifin/app/muse_sync_bridge.dart';
 import 'package:verifin/app/muse_sync_config.dart';
 import 'package:verifin/app/veri_fin_controller.dart';
 import 'package:verifin/app/veri_fin_scope.dart';
+import 'package:verifin/data/app_database.dart';
+import 'package:verifin/data/ledger_repository.dart';
 import 'package:verifin/local_storage/local_storage.dart';
 import 'package:verifin/pages/muse_sync_settings_page.dart';
 
@@ -321,6 +325,106 @@ void main() {
     );
     expect(restarted.entries.single.accountId, allowance.id);
     expect(restarted.accountBalance(allowance), closeTo(280.1, 0.0001));
+  });
+
+  test('Muse salary, monthly and weekly transfers survive a reload', () async {
+    sqfliteFfiInit();
+    final db = await AppDatabase.open(
+      factory: databaseFactoryFfi,
+      path: inMemoryDatabasePath,
+    );
+    addTearDown(db.close);
+    final repo = SqliteLedgerRepository(db);
+    final kv = store();
+    final controller = await VeriFinController.create(kv, repository: repo);
+    Account createAccount(String id, String name) => Account(
+      id: id,
+      bookId: config.bookId,
+      name: name,
+      type: AccountType.cash,
+      groupId: null,
+      initialBalance: 0,
+      iconCode: 'wallet',
+      note: '',
+      includeInAssets: true,
+      hidden: false,
+    );
+    final salary = createAccount('salary', '工资收入');
+    final month = createAccount('month', '月最大支出');
+    final living = createAccount('living', '生活费');
+    controller
+      ..addAccount(salary)
+      ..addAccount(living)
+      ..setDefaultAccountId(living.id)
+      ..addLedgerBook('Other ledger');
+    final otherBook = controller.activeBook.id;
+    controller.addAccount(month.copyWith(id: 'other-month', bookId: otherBook));
+    await controller.flushPendingWrites();
+
+    final response = page(amount: '25.00', cursor: 4);
+    Map<String, String> bill(
+      String id,
+      String amount,
+      String account, {
+      String? to,
+    }) => {
+      'id': id,
+      'occurred_at': '2026-11-16T12:00:00+08:00',
+      'type': to == null ? 'income' : 'transfer',
+      'amount': amount,
+      'currency': 'CNY',
+      'account': account,
+      'to_account': ?to,
+      if (to == null) 'category': '工资',
+    };
+    final weekly = bill('weekly', '700.00', month.name, to: living.name);
+    final rows = response['entries'] as List<Map<String, String>>;
+    rows.insertAll(0, [
+      bill('payday', '8000.00', salary.name),
+      bill('monthly', '4000.00', salary.name, to: month.name),
+      weekly,
+    ]);
+
+    await expectLater(
+      controller.syncMuseBills(fetch: (_, _) async => response).catchError((
+        Object error,
+      ) {
+        controller.reportMuseSyncError(error);
+        throw error;
+      }),
+      throwsException,
+    );
+    expect(controller.museSyncError, contains(month.name));
+    expect(await repo.loadEntries(), isEmpty);
+    expect(controller.museSyncConfig.cursor, 0);
+
+    controller.switchLedgerBook(config.bookId);
+    controller.addAccount(month);
+    await controller.flushPendingWrites();
+    expect(await controller.syncMuseBills(fetch: (_, _) async => response), 4);
+
+    final reloaded = await VeriFinController.create(kv, repository: repo);
+    expect(reloaded.museSyncConfig.cursor, 4);
+    expect(
+      reloaded.entries.singleWhere((e) => e.id.endsWith('_weekly')).toAccountId,
+      living.id,
+    );
+    expect(reloaded.accountBalance(salary), 4000);
+    expect(reloaded.accountBalance(month), 3300);
+    expect(reloaded.accountBalance(living), 675);
+    expect(sumByType(reloaded.entries, EntryType.income), 8000);
+    expect(sumByType(reloaded.entries, EntryType.expense), 25);
+
+    await reloaded.syncMuseBills(
+      fetch: (_, _) async => {
+        ...response,
+        'cursor': 5,
+        'entries': [weekly..['amount'] = '600.00'],
+      },
+    );
+    expect(await repo.loadEntries(), hasLength(4));
+    expect(reloaded.accountBalance(month), 3400);
+    expect(reloaded.accountBalance(living), 575);
   });
 
   test(

@@ -1362,6 +1362,7 @@
   "museSyncDone": "Bill synchronization completed",
   "museSyncEnabled": "Automatic sync",
   "museSyncError": "Bill sync failed. Check the HTTPS address, read credential, ledger and network. A restored server database may require reconfiguration.",
+  "museSyncAccountMismatch": "Bill sync paused. Make sure ‘{name}’ matches exactly one visible account in the ledger, then try again.",
   "museSyncNow": "Save and sync now",
   "museSyncSaved": "Sync settings saved",
   "museSyncTitle": "Muse bill sync",

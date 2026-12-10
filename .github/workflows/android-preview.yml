@@ -26,10 +26,12 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+      - name: Set preview build number
+        run: echo "PREVIEW_BUILD_NUMBER=$((10000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Analyze and test
         run: |
           flutter analyze
-          flutter test
+          flutter test --dart-define=MUSE_PREVIEW_BUILD="$PREVIEW_BUILD_NUMBER"
       - name: Configure independent preview application
         shell: bash
         run: |
@@ -46,13 +48,54 @@ jobs:
           EOF
           sed -i 's/android:label="VeriFin"/android:label="VeriFin Muse Preview"/' android/app/src/main/AndroidManifest.xml
       - name: Build preview APK
-        run: flutter build apk --release --target-platform android-arm64 --flavor github --dart-define=SELF_UPDATE=false
+        run: >-
+          flutter build apk --release --target-platform android-arm64 --flavor github
+          --build-number="$PREVIEW_BUILD_NUMBER" --dart-define=MUSE_PREVIEW_BUILD="$PREVIEW_BUILD_NUMBER"
       - name: Prepare download
+        shell: bash
         run: |
+          build_tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f -printf '%h\n' | sort -V | tail -1)
+          apk=build/app/outputs/flutter-apk/app-github-release.apk
+          "$build_tools/apksigner" verify "$apk"
+          badging=$("$build_tools/aapt" dump badging "$apk")
+          grep -F "package: name='top.talyra42.verifin.musepreview' versionCode='$PREVIEW_BUILD_NUMBER'" <<< "$badging"
+          grep -F "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" <<< "$badging"
           mkdir -p preview-artifacts
-          cp build/app/outputs/flutter-apk/app-github-release.apk preview-artifacts/VeriFin-Muse-Preview-arm64.apk
+          cp "$apk" "preview-artifacts/verifin-muse-preview-$PREVIEW_BUILD_NUMBER-arm64.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: verifin-muse-preview-arm64
           path: preview-artifacts/*.apk
           retention-days: 14
+
+  publish-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/preview/muse-publish'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: muse-preview-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verifin-muse-preview-arm64
+          path: preview-artifacts
+      - name: Publish Muse preview update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          apk="preview-artifacts/verifin-muse-preview-$((10000 + GITHUB_RUN_NUMBER))-arm64.apk"
+          tag=muse-preview
+          if gh release view "$tag" >/dev/null; then
+            assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+            if ! grep -Fxq "${apk##*/}" <<< "$assets"; then
+              gh release upload "$tag" "$apk"
+            fi
+          else
+            gh release create "$tag" "$apk" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title 'VeriFin Muse Preview' --notes 'Android updates for VeriFin Muse Preview.'
+          fi

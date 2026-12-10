@@ -3681,6 +3681,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Bill sync failed. Check the HTTPS address, read credential, ledger and network. A restored server database may require reconfiguration.';
 
   @override
+  String museSyncAccountMismatch(String name) {
+    return 'Bill sync paused. Make sure ‘$name’ matches exactly one visible account in the ledger, then try again.';
+  }
+
+  @override
   String get museSyncNow => 'Save and sync now';
 
   @override

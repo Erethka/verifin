@@ -1,0 +1,22 @@
+[Unit]
+Description=Back up VeriFin relay database
+After=verifin-sync.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/verifin-sync/backup.py
+StateDirectory=verifin-sync-backups
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+MemoryMax=64M
+CPUQuota=25%

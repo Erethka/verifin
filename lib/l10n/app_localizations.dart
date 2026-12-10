@@ -6614,6 +6614,12 @@ abstract class AppLocalizations {
   /// **'账单同步失败，请检查 HTTPS 地址、读取密钥、账本和网络。服务恢复备份后可能需要重新配置。'**
   String get museSyncError;
 
+  /// No description provided for @museSyncAccountMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'账单同步暂停：请在对应账本中确认「{name}」是唯一可用的同名账户，然后重试。'**
+  String museSyncAccountMismatch(String name);
+
   /// No description provided for @museSyncNow.
   ///
   /// In zh, this message translates to:

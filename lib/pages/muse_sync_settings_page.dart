@@ -71,12 +71,12 @@ class _MuseSyncSettingsPageState extends State<MuseSyncSettingsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(sync ? l10n.museSyncDone : l10n.museSyncSaved)),
       );
-    } catch (_) {
-      controller.reportMuseSyncError();
+    } catch (error) {
+      controller.reportMuseSyncError(error);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.museSyncError)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(controller.museSyncError ?? l10n.museSyncError)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }

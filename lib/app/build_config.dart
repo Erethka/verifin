@@ -10,3 +10,7 @@ const bool kSelfUpdateEnabled = bool.fromEnvironment(
   'SELF_UPDATE',
   defaultValue: true,
 );
+
+/// Muse 预览版的 Android versionCode，由预览工作流传入。
+const int kMusePreviewBuild = int.fromEnvironment('MUSE_PREVIEW_BUILD');
+const bool kMusePreview = kMusePreviewBuild > 0;
