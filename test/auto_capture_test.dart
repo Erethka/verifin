@@ -22,12 +22,24 @@ void main() {
 
   test('AutoCaptureCoordinator commits confirmed bill into active ledger', () async {
     final controller = await makeController();
+    final testAccount = Account(
+      id: 'acc_wechat',
+      bookId: controller.activeBook.id,
+      name: '微信零钱',
+      type: AccountType.cash,
+      groupId: null,
+      initialBalance: 0,
+      iconCode: 'cash',
+      note: '',
+      includeInAssets: true,
+      hidden: false,
+    );
+    controller.addAccount(testAccount);
     final coordinator = AutoCaptureCoordinator(controller);
     final beforeCount = controller.entries.length;
     final firstExpenseCat = controller.categories.firstWhere(
       (c) => c.type == EntryType.expense,
     );
-    final firstAccount = controller.accounts.firstWhere((a) => !a.hidden);
 
     final ok = coordinator.commitBill(
       CapturedBillPayload.fromMap(<Object?, Object?>{
@@ -39,7 +51,7 @@ void main() {
         'sourceLabel': '微信',
         'channel': 'accessibility',
         'categoryId': firstExpenseCat.id,
-        'accountId': firstAccount.id,
+        'accountId': testAccount.id,
         'occurredAtMs': DateTime(2026, 12, 26, 10, 30).millisecondsSinceEpoch,
       }),
     );
@@ -50,7 +62,7 @@ void main() {
     expect(latest.type, EntryType.expense);
     expect(latest.amount, 28.5);
     expect(latest.categoryId, firstExpenseCat.id);
-    expect(latest.accountId, firstAccount.id);
+    expect(latest.accountId, testAccount.id);
     expect(latest.note, '瑞幸咖啡 · 微信零钱');
   });
 
@@ -58,6 +70,20 @@ void main() {
     'AutoCaptureCoordinator rejects non-positive amount and falls back to valid account/category',
     () async {
       final controller = await makeController();
+      controller.addAccount(
+        Account(
+          id: 'acc_alipay',
+          bookId: controller.activeBook.id,
+          name: '支付宝',
+          type: AccountType.cash,
+          groupId: null,
+          initialBalance: 0,
+          iconCode: 'cash',
+          note: '',
+          includeInAssets: true,
+          hidden: false,
+        ),
+      );
       final coordinator = AutoCaptureCoordinator(controller);
 
       expect(
@@ -179,16 +205,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(mockTriggered, isTrue);
 
-      await tester.scrollUntilVisible(
-        find.text('查看 4 步设置，避免系统杀后台或识别不到'),
-        200,
-      );
-      await tester.tap(find.text('查看 4 步设置，避免系统杀后台或识别不到'));
+      final guideToggle = find.text('查看 4 步设置，避免系统杀后台或识别不到');
+      await tester.scrollUntilVisible(guideToggle, 120);
+      await tester.ensureVisible(guideToggle);
       await tester.pumpAndSettle();
-      expect(find.text('打开 VeriFin 应用信息'), findsOneWidget);
+      await tester.tap(guideToggle);
+      await tester.pumpAndSettle();
+      final openAppInfo = find.text('打开 VeriFin 应用信息');
+      await tester.scrollUntilVisible(openAppInfo, 120);
+      expect(openAppInfo, findsOneWidget);
 
       final expectedHeadline = '瑞幸咖啡 · ${formatExpenseAmount(18.5)}';
-      await tester.scrollUntilVisible(find.text(expectedHeadline), 200);
+      await tester.scrollUntilVisible(find.text(expectedHeadline), 120);
       expect(find.text(expectedHeadline), findsOneWidget);
       expect(find.text('已记账'), findsOneWidget);
     },
