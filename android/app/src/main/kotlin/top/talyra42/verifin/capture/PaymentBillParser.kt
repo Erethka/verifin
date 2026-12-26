@@ -20,6 +20,8 @@ data class ParsedPaymentBill(
     val amount: Double get() = amountCents / 100.0
 
     fun fingerprint(): String = "$sourceApp|$type|$amountCents"
+
+    fun sameChannelFingerprint(): String = "$sourceApp|$type|$amountCents|$merchant"
 }
 
 sealed class ParseOutcome {
@@ -28,38 +30,57 @@ sealed class ParseOutcome {
 }
 
 /**
- * 60 秒同金额指纹去重器：避免同一笔支付同时触发“支付成功页 + 通知栏”弹出两次灵动岛。
+ * 精细化双窗口去重器：
+ * - 跨通道（无障碍 vs 通知栏）同应用+同方向+同金额在 45 秒内去重，防止同一笔支付弹两次；
+ * - 同通道相同交易（含商户/类型）在 12 秒内去重，防止同一成功页重复扫描；
+ * - 同通道不同商户/场景（例如 1 分钟内连续发 0.01 微信红包 + 转 0.01 给好友）互不拦截。
  */
 class BillDeduplicator(
-    private val windowMs: Long = 60_000L,
+    private val crossChannelWindowMs: Long = 45_000L,
+    private val sameChannelWindowMs: Long = 12_000L,
     private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) {
-    private val recent = LinkedHashMap<String, Long>()
+    private data class SeenEntry(
+        val timestampMs: Long,
+        val channel: String,
+        val sameChannelKey: String,
+    )
+
+    private val recentByAmount = LinkedHashMap<String, MutableList<SeenEntry>>()
 
     @Synchronized
     fun isDuplicate(bill: ParsedPaymentBill): Boolean {
         val now = clockMs()
         prune(now)
-        val fp = bill.fingerprint()
-        val last = recent[fp]
-        if (last != null && now - last < windowMs) {
-            return true
+        val amountKey = bill.fingerprint()
+        val sameKey = bill.sameChannelFingerprint()
+        val list = recentByAmount.getOrPut(amountKey) { mutableListOf() }
+
+        for (seen in list) {
+            val elapsed = now - seen.timestampMs
+            if (seen.channel != bill.channel) {
+                if (elapsed < crossChannelWindowMs) return true
+            } else if (seen.sameChannelKey == sameKey && elapsed < sameChannelWindowMs) {
+                return true
+            }
         }
-        recent[fp] = now
+        list.add(SeenEntry(now, bill.channel, sameKey))
         return false
     }
 
     @Synchronized
     fun reset() {
-        recent.clear()
+        recentByAmount.clear()
     }
 
     private fun prune(now: Long) {
-        val iterator = recent.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            if (now - entry.value >= windowMs) {
-                iterator.remove()
+        val maxWindow = maxOf(crossChannelWindowMs, sameChannelWindowMs)
+        val iter = recentByAmount.entries.iterator()
+        while (iter.hasNext()) {
+            val entry = iter.next()
+            entry.value.removeAll { now - it.timestampMs >= maxWindow }
+            if (entry.value.isEmpty()) {
+                iter.remove()
             }
         }
     }
@@ -129,6 +150,7 @@ object PaymentBillParser {
         "已收款",
         "收款成功",
         "已存入零钱",
+        "已存入余额",
         "扣款成功",
         "确认收款",
         "待对方收款",
@@ -192,6 +214,7 @@ object PaymentBillParser {
         "收款",
         "已收钱",
         "已存入零钱",
+        "已存入余额",
         "到账",
         "入账",
         "退款到账",
@@ -696,7 +719,7 @@ object PaymentBillParser {
 
     /**
      * 从发红包页 / 转账准备页提取当前填写的金额（仅用于状态机暂存，不直接触发记账）。
-     * 兼容带货币符号（¥0.01）、独立小数（0.01）以及纯整数金额输入（如发 5 元 / 50 元 / 200 元红包）。
+     * 兼容带货币符号（¥0.01）、OCR 误识货币符（Y/M/羊/半/₹/V）、独立小数（0.01）以及纯整数金额输入。
      */
     fun extractDraftAmountCents(rawNodes: List<String>): Long? {
         val nodes = rawNodes.map { normalizeText(it) }.filter { it.isNotEmpty() }
@@ -704,22 +727,31 @@ object PaymentBillParser {
         val joined = nodes.joinToString("\n")
         extractAmountFromNodes(nodes, joined)?.let { return it }
 
-        // 发红包页大字金额 OCR 有时会把 "¥" 误识别成 "Y"/"M"/"半"（例如 "Y0.01" / "M0.01"）
-        val ocrSymbolAmountRegex = Regex("""[¥￥YM]\s*([0-9]{1,5}(?:,[0-9]{3})*\.[0-9]{2})""")
+        // 发红包/转账页大字金额 OCR 常把粗体 "¥" 误识成 Y/M/V/羊/半/₹/夫
+        val ocrSymbolAmountRegex =
+            Regex("""[¥￥YMV羊半₹夫]\s*([0-9]{1,5}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)""")
         for (node in nodes) {
             val m = ocrSymbolAmountRegex.find(node) ?: continue
             val cents = parseAmountToCents(m.groupValues[1]) ?: continue
             if (cents > 0L) return cents
         }
 
-        // 发红包页 EditText 常只显示纯数字（例如 "0.01"、"5"、"200"）
-        val plainAmountRegex = Regex("""^([0-9]{1,5}(?:\.[0-9]{1,2})?)$""")
+        // 优先纯小数（如 "0.01" / "12.5"）
+        val plainDecimalRegex = Regex("""^([0-9]{1,5}\.[0-9]{1,2})$""")
+        for (node in nodes) {
+            val m = plainDecimalRegex.matchEntire(node) ?: continue
+            val cents = parseAmountToCents(m.groupValues[1]) ?: continue
+            if (cents > 0L) return cents
+        }
+
+        // 兜底纯整数（如发 5 元 / 50 元 / 200 元红包；排除个数及明显非金额数字）
+        val plainIntRegex = Regex("""^([1-9][0-9]{0,4})$""")
         for (i in nodes.indices) {
             val node = nodes[i]
-            val m = plainAmountRegex.matchEntire(node) ?: continue
+            val m = plainIntRegex.matchEntire(node) ?: continue
             val prev = nodes.getOrNull(i - 1) ?: ""
-            // 跳过“红包个数”输入项与状态栏电量/时间数字
-            if (prev.contains("个数") || node == "100") continue
+            val next = nodes.getOrNull(i + 1) ?: ""
+            if (prev.contains("个数") || next.contains("个") || prev.contains("微信号")) continue
             val cents = parseAmountToCents(m.groupValues[1]) ?: continue
             if (cents > 0L) return cents
         }
@@ -727,13 +759,27 @@ object PaymentBillParser {
     }
 
     /**
-     * 从转账输入页提取收款对象名称（例如“转账给 张三”或标题下方联系人名）。
+     * 从转账输入页提取收款对象名称（例如“转账给张三(**宇)” -> “张三”）。
      */
     fun extractTransferPeer(rawNodes: List<String>): String? {
-        val joined = rawNodes.map { normalizeText(it) }.joinToString("\n")
-        val m = Regex("""(?:向|转账给|付款给)\s*([^\n(（]{1,20})""").find(joined)
-        val peer = m?.groupValues?.getOrNull(1)?.trim()
-        return peer?.takeIf { it.isNotBlank() && it != "好友" && !it.contains("转账") }
+        val cleanedNodes = rawNodes.map { normalizeText(it) }.filter { it.isNotEmpty() }
+        val joined = cleanedNodes.joinToString("\n")
+        val patterns = listOf(
+            Regex("""(?:转账给|付款给|向)\s*([^\n(（]{1,24})"""),
+            Regex("""收款人\s*[:：]?\s*([^\n(（]{1,24})"""),
+        )
+        for (regex in patterns) {
+            val peer = regex.find(joined)?.groupValues?.getOrNull(1)?.trim()
+            if (!peer.isNullOrBlank() &&
+                peer != "好友" &&
+                peer != "对方" &&
+                !peer.contains("转账") &&
+                !peer.contains("金额")
+            ) {
+                return peer.take(20)
+            }
+        }
+        return null
     }
 
     fun formatSignedAmount(type: String, amountCents: Long): String {

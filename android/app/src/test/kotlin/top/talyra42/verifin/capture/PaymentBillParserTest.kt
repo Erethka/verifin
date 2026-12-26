@@ -134,26 +134,50 @@ class PaymentBillParserTest {
     }
 
     @Test
-    fun deduplicatesSameBillWithinSixtySeconds() {
+    fun deduplicatesCrossChannelAndAllowsDistinctSameChannelBills() {
         var now = 10_000L
-        val dedup = BillDeduplicator(windowMs = 60_000L, clockMs = { now })
-        val billA = ParsedPaymentBill(
-            amountCents = 2500L,
+        val dedup = BillDeduplicator(
+            crossChannelWindowMs = 45_000L,
+            sameChannelWindowMs = 12_000L,
+            clockMs = { now },
+        )
+        val redPacket = ParsedPaymentBill(
+            amountCents = 1L,
             type = "expense",
-            merchant = "星巴克",
-            payChannel = "零钱",
+            merchant = "微信红包",
+            payChannel = "微信零钱",
             sourceApp = "wechat",
             sourceLabel = "微信",
             channel = "accessibility",
             timestampMs = now,
-            rawSummary = "a",
+            rawSummary = "rp",
         )
-        val billB = billA.copy(channel = "notification", timestampMs = now + 2_000L)
+        val transferSameAmount = redPacket.copy(merchant = "转账给 张三", timestampMs = now + 5_000L)
+        val notifSameBill = redPacket.copy(channel = "notification", timestampMs = now + 2_000L)
 
-        assertFalse(dedup.isDuplicate(billA))
+        // 首次红包放行
+        assertFalse(dedup.isDuplicate(redPacket))
+        // 跨通道通知同金额 45s 内去重
         now += 2_000L
-        assertTrue(dedup.isDuplicate(billB))
-        now += 61_000L
-        assertFalse(dedup.isDuplicate(billB))
+        assertTrue(dedup.isDuplicate(notifSameBill))
+        // 同通道不同商户（紧接着发 0.01 好友转账）不应被误去重
+        now += 3_000L
+        assertFalse(dedup.isDuplicate(transferSameAmount))
+        // 同通道同商户 12s 内去重，超过 12s 放行
+        assertTrue(dedup.isDuplicate(transferSameAmount))
+        now += 13_000L
+        assertFalse(dedup.isDuplicate(transferSameAmount))
+    }
+
+    @Test
+    fun extractsDraftAmountAndPeerFromWechatTransferOcrLines() {
+        val ocrLines = listOf(
+            "转账给香香乖猪猪(**宇)",
+            "转账金额",
+            "M0.01",
+            "添加转账说明",
+        )
+        assertEquals(1L, PaymentBillParser.extractDraftAmountCents(ocrLines))
+        assertEquals("香香乖猪猪", PaymentBillParser.extractTransferPeer(ocrLines))
     }
 }
