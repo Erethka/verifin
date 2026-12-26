@@ -180,4 +180,51 @@ class PaymentBillParserTest {
         assertEquals(1L, PaymentBillParser.extractDraftAmountCents(ocrLines))
         assertEquals("香香乖猪猪", PaymentBillParser.extractTransferPeer(ocrLines))
     }
+
+    @Test
+    fun detectsAlipayIncomingTransferAsIncomeAndBlocksChatHistory() {
+        val incomingNotice = PaymentBillParser.parseNotification(
+            packageName = PaymentBillParser.PKG_ALIPAY,
+            title = "支付宝通知",
+            content = "张三向你转账400.00元，已存入余额",
+        )
+        assertTrue(incomingNotice is ParseOutcome.Matched)
+        val bill = (incomingNotice as ParseOutcome.Matched).bill
+        assertEquals(40000L, bill.amountCents)
+        assertEquals("income", bill.type)
+        assertEquals("来自 张三", bill.merchant)
+
+        val chatHistoryNodes = listOf(
+            "返回",
+            "资金往来记录",
+            "聊天设置",
+            "¥400.00",
+            "张三转账给你",
+            "钱已入袋，给对方回个话",
+        )
+        val blocked = PaymentBillParser.parseAccessibilityNodes(
+            packageName = PaymentBillParser.PKG_ALIPAY,
+            rawNodes = chatHistoryNodes,
+        )
+        assertTrue(blocked is ParseOutcome.Ignored)
+
+        val alipayTransferSuccess = listOf(
+            "转账成功",
+            "¥0.01",
+            "收款方",
+            "宝(张三)",
+            "交易方式",
+            "余额宝",
+            "完成",
+        )
+        val outgoing = PaymentBillParser.parseAccessibilityNodes(
+            packageName = PaymentBillParser.PKG_ALIPAY,
+            rawNodes = alipayTransferSuccess,
+        )
+        assertTrue(outgoing is ParseOutcome.Matched)
+        val outBill = (outgoing as ParseOutcome.Matched).bill
+        assertEquals("expense", outBill.type)
+        assertEquals("宝(张三)", outBill.merchant)
+        assertEquals("余额宝", outBill.payChannel)
+    }
 }

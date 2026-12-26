@@ -135,6 +135,9 @@ object PaymentBillParser {
         "联系商户",
         "申请开发票",
         "红包封面",
+        "聊天设置",
+        "资金往来记录",
+        "给对方回个话",
     )
 
     // 支付成功页强锚点词（页面节点必须至少命中一个）。
@@ -211,16 +214,42 @@ object PaymentBillParser {
         "已收款",
         "收款成功",
         "收款到账",
+        "收到转账",
+        "收钱码收款",
+        "商家收款",
         "收款",
         "已收钱",
+        "钱已入袋",
         "已存入零钱",
         "已存入余额",
         "到账",
         "入账",
         "退款到账",
         "退回",
+        "转账给你",
+        "转给你",
         "向你转账",
         "给你转账",
+        "向你付款",
+        "发给你",
+    )
+
+    // 强收入信号：一旦出现（哪怕同页带“转账”字样），必为收入而非支出。
+    private val strongIncomeKeywords = listOf(
+        "转账给你",
+        "转给你",
+        "向你转账",
+        "给你转账",
+        "向你付款",
+        "收到转账",
+        "收款成功",
+        "已收款",
+        "已收钱",
+        "钱已入袋",
+        "已存入零钱",
+        "已存入余额",
+        "收款到账",
+        "退款到账",
     )
 
     private val expenseOverrideKeywords = listOf(
@@ -545,17 +574,17 @@ object PaymentBillParser {
     }
 
     private fun detectEntryType(text: String, anchor: String): String {
-        // 明确以支出成功词为锚点时优先支出（避免页内出现“收款方”三个字误判为收入！）
+        // 明确以支出成功词为锚点时需先剔除“收款方/收款人”标签字样，防止误判为收入；
+        // 但若命中强收入信号（如“转账给你”“收款成功”“钱已入袋”“已存入零钱/余额”），必为收入。
         val sanitized = text
             .replace("收款方", "")
             .replace("收款人", "")
             .replace("收款商家", "")
             .replace("二维码收款", "")
+        if (strongIncomeKeywords.any { sanitized.contains(it) }) {
+            return "income"
+        }
         if (expenseOverrideKeywords.any { anchor.contains(it) || sanitized.contains(it) }) {
-            // 除非明确写了“退款到账”或“收款成功”
-            if (sanitized.contains("退款到账") || sanitized.contains("收款成功") || sanitized.contains("已收款")) {
-                return "income"
-            }
             return "expense"
         }
         if (incomeKeywords.any { sanitized.contains(it) }) {
@@ -599,24 +628,19 @@ object PaymentBillParser {
         sourceApp: String,
     ): String {
         val joined = nodes.joinToString("\n")
-        // 0. 微信转账专属文案：“待张三确认收款” / “等待张三收款” / “转账给张三”
-        val transferPatterns = listOf(
-            Regex("""待\s*([^\n]{1,20}?)\s*确认收款"""),
-            Regex("""等待\s*([^\n]{1,20}?)\s*收款"""),
-            Regex("""转账给\s*([^\n]{1,20})"""),
-            Regex("""付款给\s*([^\n]{1,20})"""),
+        // 0. 优先识别“别人转给我”的收入文案：“张三转账给你” / “张三向你转账”
+        val incomingPatterns = listOf(
+            Regex("""([^\n|]{1,20}?)\s*(?:转账给你|向你转账|给你转账|向你付款)"""),
+            Regex("""来自\s*([^\n|]{1,20}?)\s*(?:的)?(?:转账|收款|红包)"""),
         )
-        for (regex in transferPatterns) {
-            val peer = regex.find(joined)?.groupValues?.getOrNull(1)?.trim()
-            if (!peer.isNullOrBlank() && peer != "对方" && peer.length <= 20) {
-                return "转账给 $peer"
+        for (regex in incomingPatterns) {
+            val sender = regex.find(joined)?.groupValues?.getOrNull(1)?.trim()
+            if (!sender.isNullOrBlank() && sender.length <= 20 && isLikelyMerchant(sender, payChannel)) {
+                return "来自 $sender"
             }
         }
-        if (joined.contains("确认收款") || joined.contains("已转账") || joined.contains("转账成功")) {
-            return if (sourceApp == SOURCE_WECHAT) "微信转账" else "支付宝转账"
-        }
 
-        // 1. 显式标签配对（如 ["收款方", "瑞幸咖啡"] 或 "收款方：瑞幸咖啡"）
+        // 1. 显式标签配对（如 ["收款方", "瑞幸咖啡"] 或 ["收款方", "宝(杨静宇)"]）
         for (i in nodes.indices) {
             val node = nodes[i]
             for (label in merchantFieldLabels) {
@@ -632,6 +656,26 @@ object PaymentBillParser {
                     if (isLikelyMerchant(value, payChannel)) return cleanMerchant(value)
                 }
             }
+        }
+
+        // 2. 转账专属文案：“待张三确认收款” / “等待张三收款” / “转账给张三”（排除“你/您/我”）
+        val transferPatterns = listOf(
+            Regex("""待\s*([^\n]{1,20}?)\s*确认收款"""),
+            Regex("""等待\s*([^\n]{1,20}?)\s*收款"""),
+            Regex("""转账给\s*([^\n]{1,20})"""),
+            Regex("""付款给\s*([^\n]{1,20})"""),
+        )
+        for (regex in transferPatterns) {
+            val peer = regex.find(joined)?.groupValues?.getOrNull(1)?.trim()
+            if (!peer.isNullOrBlank() &&
+                peer !in setOf("对方", "你", "您", "我", "好友") &&
+                peer.length <= 20
+            ) {
+                return "转账给 $peer"
+            }
+        }
+        if (joined.contains("确认收款") || joined.contains("已转账") || joined.contains("转账成功")) {
+            return if (sourceApp == SOURCE_WECHAT) "微信转账" else "支付宝转账"
         }
 
         // 2. 启发式：微信/支付宝支付成功页里，商户名通常紧挨着金额上方或“支付成功”下方
@@ -664,11 +708,21 @@ object PaymentBillParser {
         sourceApp: String,
     ): String {
         val combined = "$title\n$content"
+        // 优先识别“别人转给我”
+        val incomingPatterns = listOf(
+            Regex("""([^\n，,。；;¥￥0-9]{1,20}?)\s*(?:向你转账|给你转账|转账给你|向你付款)"""),
+            Regex("""来自\s*([^\n，,。；;¥￥]{2,22}?)\s*(?:的)?(?:收款|转账|退款)"""),
+        )
+        for (regex in incomingPatterns) {
+            val found = regex.find(combined)?.groupValues?.getOrNull(1)?.trim()
+            if (!found.isNullOrBlank() && isLikelyMerchant(found, "")) {
+                return "来自 ${cleanMerchant(found)}"
+            }
+        }
         // 常见模式：“向瑞幸咖啡付款18.50元”、“在美团外卖消费32.00元”、“收款方：xxx”
         val patterns = listOf(
             Regex("""(?:收款方|商户|商家|付款给|对方)\s*[:：]?\s*([^\n，,。；;¥￥0-9]{2,24})"""),
             Regex("""(?:向|在)\s*([^\n，,。；;¥￥]{2,22}?)\s*(?:付款|支付|消费|转账)"""),
-            Regex("""来自\s*([^\n，,。；;¥￥]{2,22}?)\s*(?:的)?(?:收款|转账|退款)"""),
         )
         for (regex in patterns) {
             val found = regex.find(combined)?.groupValues?.getOrNull(1)?.trim()

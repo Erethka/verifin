@@ -30,6 +30,7 @@ object AutoCaptureRuntime {
 
     private var channel: MethodChannel? = null
     private var dartReady: Boolean = false
+    private var mockSequence: Int = 0
 
     // 若用户在冷启动引擎尚未 ready 时点击确认或详情编辑，先暂存队列，待 ready 立即派发。
     private val pendingCommits = ArrayDeque<Map<String, Any?>>()
@@ -307,17 +308,42 @@ object AutoCaptureRuntime {
 
     private fun triggerMockPopup(context: Context): Boolean {
         val now = System.currentTimeMillis()
-        val mockBill = ParsedPaymentBill(
-            amountCents = 1850L,
-            type = "expense",
-            merchant = "瑞幸咖啡（模拟账单）",
-            payChannel = "微信零钱",
-            sourceApp = PaymentBillParser.SOURCE_WECHAT,
-            sourceLabel = "微信",
-            channel = PaymentBillParser.CHANNEL_MOCK,
-            timestampMs = now,
-            rawSummary = "[模拟] 微信支付成功 · 瑞幸咖啡 · ¥18.50 · 零钱",
-        )
+        val idx = mockSequence++ % 3
+        val mockBill = when (idx) {
+            0 -> ParsedPaymentBill(
+                amountCents = 1850L,
+                type = "expense",
+                merchant = "瑞幸咖啡（模拟账单）",
+                payChannel = "微信零钱",
+                sourceApp = PaymentBillParser.SOURCE_WECHAT,
+                sourceLabel = "微信",
+                channel = PaymentBillParser.CHANNEL_MOCK,
+                timestampMs = now,
+                rawSummary = "[模拟] 微信支付成功 · 瑞幸咖啡 · ¥18.50 · 零钱",
+            )
+            1 -> ParsedPaymentBill(
+                amountCents = 40000L,
+                type = "income",
+                merchant = "来自 好友转账（模拟）",
+                payChannel = "支付宝余额",
+                sourceApp = PaymentBillParser.SOURCE_ALIPAY,
+                sourceLabel = "支付宝",
+                channel = PaymentBillParser.CHANNEL_MOCK,
+                timestampMs = now,
+                rawSummary = "[模拟] 支付宝收款 · 好友向你转账 · +¥400.00",
+            )
+            else -> ParsedPaymentBill(
+                amountCents = 3280L,
+                type = "expense",
+                merchant = "美团外卖（模拟账单）",
+                payChannel = "花呗",
+                sourceApp = PaymentBillParser.SOURCE_ALIPAY,
+                sourceLabel = "支付宝",
+                channel = PaymentBillParser.CHANNEL_MOCK,
+                timestampMs = now,
+                rawSummary = "[模拟] 支付宝付款成功 · 美团外卖 · ¥32.80 · 花呗",
+            )
+        }
         return presentBillIsland(context, mockBill)
     }
 
