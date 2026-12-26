@@ -40,7 +40,9 @@ class PaymentAccessibilityService : AccessibilityService() {
 
     private var currentClassName: String = ""
     private var pendingDraft: PendingFlowDraft? = null
+    private var prepareEnteredAtMs: Long = 0L
     private var lastPrepareScanAtMs: Long = 0L
+    private var lastPrepareOcrAtMs: Long = 0L
     private var lastMatchedAtMs: Long = 0L
     private var lastOcrAtMs: Long = 0L
     private var ocrInFlight: Boolean = false
@@ -77,19 +79,33 @@ class PaymentAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 在发红包 / 转账准备页实时轻量抓取金额（80ms 节流，不等 350ms，避免用户点“塞钱进红包”太快被取消）。
+        // 在发红包 / 转账准备页实时轻量抓取金额（80ms 节流；微信 8.0.81 发红包页屏蔽了无障碍节点，
+        // 若节点为空则自动走 Android 11+ 纯内存离线 ML Kit OCR 读取金额，绝不落盘、不碰密码页）。
         if (pkg == PaymentBillParser.PKG_WECHAT && isWechatPrepareClass(currentClassName)) {
             val now = System.currentTimeMillis()
             if (now - lastPrepareScanAtMs >= 80L) {
                 lastPrepareScanAtMs = now
                 try {
                     val prepareTexts = collectVisibleNonPasswordTexts(pkg)
-                    updatePendingDraftFromPreparePage(currentClassName, prepareTexts, now)
+                    if (prepareTexts.isNotEmpty()) {
+                        updatePendingDraftFromPreparePage(currentClassName, prepareTexts, now)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                        !ocrInFlight &&
+                        now - lastPrepareOcrAtMs >= PREPARE_OCR_COOLDOWN_MS &&
+                        !isDraftInCashierCooldown(now)
+                    ) {
+                        schedulePrepareOcr(currentClassName)
+                    }
                 } catch (_: Exception) {
                     // ignore
                 }
             }
             return
+        }
+
+        // 双保险：若发红包/转账已走完收银台且窗口已退回聊天页（即便漏掉了 ChattingMainUI 的 STATE_CHANGED）
+        if (pkg == PaymentBillParser.PKG_WECHAT && isWechatChatClass(currentClassName)) {
+            maybeFireCompletedDraftOnChatReturn(currentClassName, currentClassName)
         }
 
         // 350ms 防抖：等支付页动画和金额数字渲染完整再采集。
@@ -104,6 +120,12 @@ class PaymentAccessibilityService : AccessibilityService() {
         if (pkg != PaymentBillParser.PKG_WECHAT) return
         val now = System.currentTimeMillis()
         val draft = pendingDraft
+
+        // 0. 进入发红包/转账准备页：记录进入时刻（供受限轮询自动停止），非收银台闪回时生效。
+        if (isWechatPrepareClass(nextClass) && !isDraftInCashierCooldown(now)) {
+            prepareEnteredAtMs = now
+            return
+        }
 
         // 1. 从发红包/转账准备页进入微信收银台（UIPageFragmentActivity / WalletPayUI）
         if (isWechatCashierClass(nextClass)) {
@@ -124,29 +146,164 @@ class PaymentAccessibilityService : AccessibilityService() {
         }
 
         // 2. 经收银台验证后回到聊天主界面（微信发红包会先闪回 LuckyMoneyNewPrepareUI 再回 ChattingMainUI）
-        if (draft != null &&
-            draft.enteredCashierAtMs > 0L &&
-            isWechatChatClass(nextClass) &&
-            now - draft.enteredCashierAtMs >= MIN_CASHIER_STAY_MS &&
-            now - draft.enteredCashierAtMs <= DRAFT_TTL_MS &&
-            now - lastMatchedAtMs > 6_000L
-        ) {
+        if (isWechatChatClass(nextClass)) {
+            maybeFireCompletedDraftOnChatReturn(prevClass, nextClass)
+        }
+    }
+
+    private fun maybeFireCompletedDraftOnChatReturn(prevClass: String, nextClass: String) {
+        val now = System.currentTimeMillis()
+        val draft = pendingDraft ?: return
+        if (draft.enteredCashierAtMs <= 0L) return
+        if (now - draft.enteredCashierAtMs < MIN_CASHIER_STAY_MS) return
+        if (now - draft.enteredCashierAtMs > DRAFT_TTL_MS) {
             pendingDraft = null
-            // 仅弹出灵动岛让用户点「✓ 确认」，若用户中途取消点「✕」忽略即可，绝不误记账。
-            val bill = ParsedPaymentBill(
-                amountCents = draft.amountCents,
-                type = "expense",
-                merchant = draft.merchant,
-                payChannel = "微信零钱",
-                sourceApp = PaymentBillParser.SOURCE_WECHAT,
-                sourceLabel = "微信",
-                channel = PaymentBillParser.CHANNEL_ACCESSIBILITY,
-                timestampMs = now,
-                rawSummary = "[流程识别:${draft.kind}] ${shortClassName(prevClass)} -> ${shortClassName(nextClass)} · ¥${String.format(Locale.US, "%.2f", draft.amountCents / 100.0)}",
-            )
-            if (AutoCaptureRuntime.presentParsedBill(this, bill)) {
-                lastMatchedAtMs = now
+            return
+        }
+        if (now - lastMatchedAtMs <= 6_000L) {
+            pendingDraft = null
+            return
+        }
+        pendingDraft = null
+        // 仅弹出灵动岛让用户点「✓ 确认」，若用户中途取消点「✕」忽略即可，绝不误记账。
+        val bill = ParsedPaymentBill(
+            amountCents = draft.amountCents,
+            type = "expense",
+            merchant = draft.merchant,
+            payChannel = "微信零钱",
+            sourceApp = PaymentBillParser.SOURCE_WECHAT,
+            sourceLabel = "微信",
+            channel = PaymentBillParser.CHANNEL_ACCESSIBILITY,
+            timestampMs = now,
+            rawSummary = "[流程识别:${draft.kind}] ${shortClassName(prevClass)} -> ${shortClassName(nextClass)} · ¥${String.format(Locale.US, "%.2f", draft.amountCents / 100.0)}",
+        )
+        if (AutoCaptureRuntime.presentParsedBill(this, bill)) {
+            lastMatchedAtMs = now
+        }
+    }
+
+    private fun isDraftInCashierCooldown(now: Long): Boolean {
+        val existing = pendingDraft ?: return false
+        return existing.enteredCashierAtMs > 0L && now - existing.enteredCashierAtMs < 20_000L
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun schedulePrepareOcr(activityClass: String) {
+        pendingScan?.let { handler.removeCallbacks(it) }
+        val task = Runnable {
+            val now = System.currentTimeMillis()
+            if (!isWechatPrepareClass(currentClassName) ||
+                ocrInFlight ||
+                now - lastPrepareOcrAtMs < PREPARE_OCR_COOLDOWN_MS ||
+                isDraftInCashierCooldown(now)
+            ) {
+                return@Runnable
             }
+            runPreparePageOcr(activityClass)
+        }
+        pendingScan = task
+        handler.postDelayed(task, PREPARE_OCR_DEBOUNCE_MS)
+    }
+
+    /**
+     * 针对微信 8.0.81 对 LuckyMoneyNewPrepareUI / RemittanceUI 屏蔽无障碍树的情况，
+     * 在准备页（无 FLAG_SECURE、非密码页）用纯内存端上中文 ML Kit OCR 读取用户填写的金额并暂存。
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun runPreparePageOcr(activityClass: String) {
+        ocrInFlight = true
+        lastPrepareOcrAtMs = System.currentTimeMillis()
+        try {
+            takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: ScreenshotResult) {
+                        val hwBitmap = try {
+                            Bitmap.wrapHardwareBuffer(
+                                screenshot.hardwareBuffer,
+                                screenshot.colorSpace,
+                            )
+                        } catch (_: Exception) {
+                            null
+                        } finally {
+                            try {
+                                screenshot.hardwareBuffer.close()
+                            } catch (_: Exception) {
+                                // ignore
+                            }
+                        }
+                        if (hwBitmap == null) {
+                            ocrInFlight = false
+                            return
+                        }
+                        val softBitmap = try {
+                            hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                        } catch (_: Exception) {
+                            null
+                        } finally {
+                            hwBitmap.recycle()
+                        }
+                        if (softBitmap == null) {
+                            ocrInFlight = false
+                            return
+                        }
+
+                        val image = InputImage.fromBitmap(softBitmap, 0)
+                        val recognizer = TextRecognition.getClient(
+                            ChineseTextRecognizerOptions.Builder().build(),
+                        )
+                        recognizer.process(image)
+                            .addOnSuccessListener { visionText ->
+                                val lines = visionText.textBlocks.flatMap { block ->
+                                    block.lines.map { it.text.trim() }
+                                }.filter { it.isNotEmpty() }
+                                val now = System.currentTimeMillis()
+                                val wasInCashier = isWechatCashierClass(currentClassName)
+                                updatePendingDraftFromPreparePage(activityClass, lines, now)
+                                // 如果 OCR 完成瞬间用户已经点“塞钱进红包”进了收银台，补标 enteredCashierAtMs！
+                                if (wasInCashier) {
+                                    pendingDraft?.let { d ->
+                                        if (d.enteredCashierAtMs == 0L) {
+                                            d.enteredCashierAtMs = now
+                                        }
+                                    }
+                                }
+                            }
+                            .addOnCompleteListener {
+                                softBitmap.recycle()
+                                try {
+                                    recognizer.close()
+                                } catch (_: Exception) {
+                                    // ignore
+                                }
+                                ocrInFlight = false
+                                // 微信发红包页屏蔽了无障碍树，输入金额期间可能不再触发内容变化事件；
+                                // 停留在准备页期间按冷却周期继续轻量刷新最新填写金额（离开准备页或超 25 秒自动停）。
+                                val nowAfter = System.currentTimeMillis()
+                                if (isWechatPrepareClass(currentClassName) &&
+                                    !isDraftInCashierCooldown(nowAfter) &&
+                                    nowAfter - prepareEnteredAtMs < PREPARE_POLL_MAX_MS
+                                ) {
+                                    handler.postDelayed(
+                                        {
+                                            if (isWechatPrepareClass(currentClassName) && !ocrInFlight) {
+                                                runPreparePageOcr(currentClassName)
+                                            }
+                                        },
+                                        PREPARE_OCR_COOLDOWN_MS,
+                                    )
+                                }
+                            }
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        ocrInFlight = false
+                    }
+                },
+            )
+        } catch (_: Exception) {
+            ocrInFlight = false
         }
     }
 
@@ -469,6 +626,9 @@ class PaymentAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val DEBOUNCE_MS = 350L
+        private const val PREPARE_OCR_DEBOUNCE_MS = 450L
+        private const val PREPARE_OCR_COOLDOWN_MS = 1_100L
+        private const val PREPARE_POLL_MAX_MS = 25_000L
         private const val MAX_TREE_DEPTH = 26
         private const val MAX_NODE_COUNT = 160
         private const val DRAFT_TTL_MS = 35_000L

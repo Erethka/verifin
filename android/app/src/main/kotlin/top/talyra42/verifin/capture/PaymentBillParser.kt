@@ -704,16 +704,23 @@ object PaymentBillParser {
         val joined = nodes.joinToString("\n")
         extractAmountFromNodes(nodes, joined)?.let { return it }
 
+        // 发红包页大字金额 OCR 有时会把 "¥" 误识别成 "Y"/"M"/"半"（例如 "Y0.01" / "M0.01"）
+        val ocrSymbolAmountRegex = Regex("""[¥￥YM]\s*([0-9]{1,5}(?:,[0-9]{3})*\.[0-9]{2})""")
+        for (node in nodes) {
+            val m = ocrSymbolAmountRegex.find(node) ?: continue
+            val cents = parseAmountToCents(m.groupValues[1]) ?: continue
+            if (cents > 0L) return cents
+        }
+
         // 发红包页 EditText 常只显示纯数字（例如 "0.01"、"5"、"200"）
         val plainAmountRegex = Regex("""^([0-9]{1,5}(?:\.[0-9]{1,2})?)$""")
         for (i in nodes.indices) {
             val node = nodes[i]
             val m = plainAmountRegex.matchEntire(node) ?: continue
             val prev = nodes.getOrNull(i - 1) ?: ""
-            // 跳过“红包个数”输入项（仅在前面明确是“个数”时跳过）
-            if (prev.contains("个数")) continue
+            // 跳过“红包个数”输入项与状态栏电量/时间数字
+            if (prev.contains("个数") || node == "100") continue
             val cents = parseAmountToCents(m.groupValues[1]) ?: continue
-            // 排除明显误抓的 0
             if (cents > 0L) return cents
         }
         return null
