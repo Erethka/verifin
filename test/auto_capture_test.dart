@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:verifin/app/auto_capture_bridge.dart';
@@ -15,7 +14,6 @@ void main() {
   useTestDatabases();
 
   tearDown(() {
-    debugDefaultTargetPlatformOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(AutoCaptureBridge.channel, null);
   });
@@ -124,7 +122,6 @@ void main() {
   testWidgets(
     'AutoCaptureSettingsPage renders permissions, switches, OriginOS guide, and diagnostics',
     (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final controller = await makeController();
 
       var config = <String, Object?>{
