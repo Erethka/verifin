@@ -1,0 +1,138 @@
+package top.talyra42.verifin.capture
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PaymentBillParserTest {
+
+    @Test
+    fun parsesWechatPaymentSuccessPageWithSplitCurrencySymbol() {
+        val nodes = listOf(
+            "支付成功",
+            "瑞幸咖啡(科技园店)",
+            "¥",
+            "18.50",
+            "支付方式",
+            "零钱",
+            "完成",
+        )
+        val outcome = PaymentBillParser.parseAccessibilityNodes(
+            packageName = PaymentBillParser.PKG_WECHAT,
+            rawNodes = nodes,
+            timestampMs = 1_000L,
+        )
+        assertTrue(outcome is ParseOutcome.Matched)
+        val bill = (outcome as ParseOutcome.Matched).bill
+        assertEquals(1850L, bill.amountCents)
+        assertEquals("expense", bill.type)
+        assertEquals("瑞幸咖啡(科技园店)", bill.merchant)
+        assertEquals("零钱", bill.payChannel)
+        assertEquals("wechat", bill.sourceApp)
+    }
+
+    @Test
+    fun parsesAlipayPaymentSuccessPageWithBankCard() {
+        val nodes = listOf(
+            "付款成功",
+            "￥42.80",
+            "收款方",
+            "美团外卖",
+            "付款方式",
+            "招商银行(8899)",
+            "完成",
+        )
+        val outcome = PaymentBillParser.parseAccessibilityNodes(
+            packageName = PaymentBillParser.PKG_ALIPAY,
+            rawNodes = nodes,
+            timestampMs = 2_000L,
+        )
+        assertTrue(outcome is ParseOutcome.Matched)
+        val bill = (outcome as ParseOutcome.Matched).bill
+        assertEquals(4280L, bill.amountCents)
+        assertEquals("expense", bill.type)
+        assertEquals("美团外卖", bill.merchant)
+        assertEquals("招商银行(8899)", bill.payChannel)
+        assertEquals("alipay", bill.sourceApp)
+    }
+
+    @Test
+    fun blocksPasswordAndHistoryBillDetailScreens() {
+        val passwordNodes = listOf("输入支付密码", "瑞幸咖啡", "¥18.50", "支付成功")
+        val passwordResult = PaymentBillParser.parseAccessibilityNodes(
+            PaymentBillParser.PKG_WECHAT,
+            passwordNodes,
+        )
+        assertTrue(passwordResult is ParseOutcome.Ignored)
+
+        val historyNodes = listOf(
+            "账单详情",
+            "支付成功",
+            "¥28.00",
+            "交易单号",
+            "4200001234567890",
+        )
+        val historyResult = PaymentBillParser.parseAccessibilityNodes(
+            PaymentBillParser.PKG_WECHAT,
+            historyNodes,
+        )
+        assertTrue(historyResult is ParseOutcome.Ignored)
+    }
+
+    @Test
+    fun parsesWechatReceiptAndAlipayNotificationAndFiltersChat() {
+        val receipt = PaymentBillParser.parseNotification(
+            packageName = PaymentBillParser.PKG_WECHAT,
+            title = "微信收款助手",
+            content = "微信支付收款120.00元(朋友到店)",
+        )
+        assertTrue(receipt is ParseOutcome.Matched)
+        val receiptBill = (receipt as ParseOutcome.Matched).bill
+        assertEquals(12000L, receiptBill.amountCents)
+        assertEquals("income", receiptBill.type)
+
+        val alipayNotice = PaymentBillParser.parseNotification(
+            packageName = PaymentBillParser.PKG_ALIPAY,
+            title = "支付宝交易提醒",
+            content = "你使用花呗向霸王茶姬付款20.00元",
+        )
+        assertTrue(alipayNotice is ParseOutcome.Matched)
+        val alipayBill = (alipayNotice as ParseOutcome.Matched).bill
+        assertEquals(2000L, alipayBill.amountCents)
+        assertEquals("expense", alipayBill.type)
+        assertEquals("霸王茶姬", alipayBill.merchant)
+        assertEquals("花呗", alipayBill.payChannel)
+
+        val chatMsg = PaymentBillParser.parseNotification(
+            packageName = PaymentBillParser.PKG_WECHAT,
+            title = "张三",
+            content = "刚刚给你付款50.00元记得查收",
+        )
+        assertTrue(chatMsg is ParseOutcome.Ignored)
+    }
+
+    @Test
+    fun deduplicatesSameBillWithinSixtySeconds() {
+        var now = 10_000L
+        val dedup = BillDeduplicator(windowMs = 60_000L, clockMs = { now })
+        val billA = ParsedPaymentBill(
+            amountCents = 2500L,
+            type = "expense",
+            merchant = "星巴克",
+            payChannel = "零钱",
+            sourceApp = "wechat",
+            sourceLabel = "微信",
+            channel = "accessibility",
+            timestampMs = now,
+            rawSummary = "a",
+        )
+        val billB = billA.copy(channel = "notification", timestampMs = now + 2_000L)
+
+        assertFalse(dedup.isDuplicate(billA))
+        now += 2_000L
+        assertTrue(dedup.isDuplicate(billB))
+        now += 61_000L
+        assertFalse(dedup.isDuplicate(billB))
+    }
+}

@@ -97,4 +97,5 @@ dependencies {
     // 截图识账的中文离线识别库：google_mlkit_text_recognition 插件对各脚本库只
     // compileOnly，使用方必须显式引入所需脚本，否则 release 构建 R8 报缺类。
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    testImplementation("junit:junit:4.13.2")
 }

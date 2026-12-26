@@ -1,0 +1,32 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 自动识账（仅 GitHub 自分发版启用；Google Play 版不声明以下敏感权限与服务） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application>
+        <!-- 微信/支付宝支付成功页节点采集（仅白名单包名，不读取密码输入控件） -->
+        <service
+            android:name=".capture.PaymentAccessibilityService"
+            android:exported="false"
+            android:label="@string/auto_capture_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/payment_accessibility_config" />
+        </service>
+
+        <!-- 微信/支付宝支付与动账通知兜底采集 -->
+        <service
+            android:name=".capture.PaymentNotificationListenerService"
+            android:exported="true"
+            android:label="@string/auto_capture_nls_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

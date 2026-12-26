@@ -3621,4 +3621,192 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get museSyncReloadHint =>
       '从头读取服务器账单，相同编号会更新已有记录。已在手机删除的远程账单会再次导入。适用于服务器恢复备份后的重新同步。';
+
+  @override
+  String get autoCaptureTitle => '自动识账（灵动岛）';
+
+  @override
+  String get autoCaptureSubtitle => '微信 / 支付宝付款后顶部弹确认胶囊';
+
+  @override
+  String get autoCaptureIntro =>
+      '在微信或支付宝付款成功后，纯本地识别金额与商户并在屏幕顶部弹出灵动岛胶囊。只有点击「✓ 确认」才会写入账本，忽略或超时绝不静默入账。';
+
+  @override
+  String get autoCaptureSectionSwitch => '采集开关';
+
+  @override
+  String get autoCaptureMasterLabel => '启用自动识账';
+
+  @override
+  String get autoCaptureMasterDesc => '开启后监听已勾选支付应用的付款结果页与动账通知';
+
+  @override
+  String get autoCaptureWechatLabel => '微信支付';
+
+  @override
+  String get autoCaptureWechatDesc => '识别微信支付成功页、收款助手与支付凭证通知';
+
+  @override
+  String get autoCaptureAlipayLabel => '支付宝';
+
+  @override
+  String get autoCaptureAlipayDesc => '识别支付宝付款成功页与动账推送通知';
+
+  @override
+  String get autoCaptureTestButton => '发送模拟支付弹窗';
+
+  @override
+  String get autoCaptureTestHint => '无需实际付款，直接测试灵动岛弹出、展开改分类与确认落账';
+
+  @override
+  String get autoCaptureTestSent => '已弹出模拟灵动岛，请点击屏幕顶部胶囊体验确认流程';
+
+  @override
+  String get autoCaptureTestNeedOverlay => '请先授予「悬浮窗」权限后再测试灵动岛弹窗';
+
+  @override
+  String get autoCaptureSectionPermissions => '权限与运行状态';
+
+  @override
+  String get autoCapturePermAccessibility => '无障碍服务（主通道）';
+
+  @override
+  String get autoCapturePermAccessibilityDesc => '读取微信/支付宝支付成功页文字，不读取密码框';
+
+  @override
+  String get autoCapturePermNls => '通知使用权（兜底通道）';
+
+  @override
+  String get autoCapturePermNlsDesc => '捕获支付宝推送、微信收款及自动扣费通知';
+
+  @override
+  String get autoCapturePermOverlay => '顶部悬浮窗权限';
+
+  @override
+  String get autoCapturePermOverlayDesc => '用于在屏幕顶部弹出灵动岛确认胶囊';
+
+  @override
+  String get autoCapturePermBattery => '忽略电池优化';
+
+  @override
+  String get autoCapturePermBatteryDesc => '防止系统息屏后杀掉无障碍与通知监听服务';
+
+  @override
+  String get autoCaptureStatusActive => '运行中';
+
+  @override
+  String get autoCaptureStatusDormant => '已授权·休眠中';
+
+  @override
+  String get autoCaptureStatusGranted => '已授权';
+
+  @override
+  String get autoCaptureStatusMissing => '未开启';
+
+  @override
+  String get autoCaptureRebindNls => '重新连接通知服务';
+
+  @override
+  String get autoCaptureRebindNlsDone => '已向系统请求重连通知监听服务';
+
+  @override
+  String get autoCaptureSectionOriginOs => 'iQOO / OriginOS 保活指引';
+
+  @override
+  String get autoCaptureOriginOsExpand => '查看 4 步设置，避免系统杀后台或识别不到';
+
+  @override
+  String get autoCaptureOriginOsStep1Title => '1. 侧载解除「受限设置」（OriginOS 5+ 必做）';
+
+  @override
+  String get autoCaptureOriginOsStep1Body =>
+      '若无障碍或通知开关显示灰显/受限：点下方「打开应用信息」→ 右上角「⋮」→「允许受限设置」并验证锁屏密码，再回来开启无障碍。';
+
+  @override
+  String get autoCaptureOriginOsStep2Title => '2. 允许自启动与关联启动';
+
+  @override
+  String get autoCaptureOriginOsStep2Body =>
+      '进入系统「应用管理 → VeriFin → 权限 → 自启动 / 关联启动」全部开启，避免重启或切应用后采集服务掉线。';
+
+  @override
+  String get autoCaptureOriginOsStep3Title => '3. 耗电管理设为「允许后台高耗电」';
+
+  @override
+  String get autoCaptureOriginOsStep3Body =>
+      '进入「应用信息 → 耗电管理 → 后台耗电管理」，选择「允许后台高耗电」或「无限制」。';
+
+  @override
+  String get autoCaptureOriginOsStep4Title => '4. 最近任务卡片下滑加锁';
+
+  @override
+  String get autoCaptureOriginOsStep4Body =>
+      '打开手机多任务列表，找到 VeriFin 卡片下拉或点顶部菜单「锁定」，防止一键清理内存时清掉服务。';
+
+  @override
+  String get autoCaptureOpenAppInfo => '打开 VeriFin 应用信息';
+
+  @override
+  String get autoCaptureSectionDiagnostics => '实时抓取诊断日志（最近 20 条）';
+
+  @override
+  String get autoCaptureDiagEmpty =>
+      '暂无捕获记录。开启权限后点上方「发送模拟支付弹窗」或实际支付一笔，即可在此看到原始抓包与匹配详情。';
+
+  @override
+  String get autoCaptureDiagRefresh => '刷新';
+
+  @override
+  String get autoCaptureDiagCopy => '复制日志';
+
+  @override
+  String get autoCaptureDiagCopied => '已复制诊断日志到剪贴板';
+
+  @override
+  String get autoCaptureDiagClear => '清空';
+
+  @override
+  String get autoCaptureDiagClearConfirm => '确定清空最近 20 条自动识账诊断日志并重置 60 秒去重缓存？';
+
+  @override
+  String get autoCaptureDiagCleared => '已清空诊断日志';
+
+  @override
+  String get autoCaptureStatusMatched => '已弹窗';
+
+  @override
+  String get autoCaptureStatusConfirmed => '已记账';
+
+  @override
+  String get autoCaptureStatusDismissed => '已忽略';
+
+  @override
+  String get autoCaptureStatusDeduped => '60s去重';
+
+  @override
+  String get autoCaptureStatusIgnored => '已过滤';
+
+  @override
+  String get autoCaptureStatusError => '异常';
+
+  @override
+  String get autoCaptureChannelAccessibility => '页面节点';
+
+  @override
+  String get autoCaptureChannelNotification => '通知栏';
+
+  @override
+  String get autoCaptureChannelMock => '模拟';
+
+  @override
+  String get autoCaptureSourceWechat => '微信';
+
+  @override
+  String get autoCaptureSourceAlipay => '支付宝';
+
+  @override
+  String autoCaptureSavedToast(String merchant, String amount) {
+    return '灵动岛已记账：$merchant $amount';
+  }
 }

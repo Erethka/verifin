@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/ai/ai_entry_parser.dart';
 import '../app/app_theme.dart';
+import '../app/auto_capture_bridge.dart';
 import '../app/platform_bridge.dart';
 import '../app/veri_fin_scope.dart';
 import '../app/models.dart';
@@ -33,6 +35,7 @@ class _VeriFinShellState extends State<VeriFinShell> {
     super.initState();
     AppCaptureBridge.setQuickEntryHandler(_openQuickEntryFromPlatform);
     AppCaptureBridge.setSharedCaptureHandler(_openSharedCaptureFromPlatform);
+    AutoCaptureCoordinator.setEditDraftHandler(_openAutoCaptureDraft);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // 隐私政策 / 用户协议同意由 PrivacyConsentGate 门卫处理；本壳只在同意后
       // 才会被构建，故此处直接展示新用户引导。
@@ -68,6 +71,7 @@ class _VeriFinShellState extends State<VeriFinShell> {
   void dispose() {
     AppCaptureBridge.clearQuickEntryHandler();
     AppCaptureBridge.clearSharedCaptureHandler();
+    AutoCaptureCoordinator.clearEditDraftHandler();
     _pageController.dispose();
     super.dispose();
   }
@@ -223,6 +227,22 @@ class _VeriFinShellState extends State<VeriFinShell> {
       return;
     }
     await startSharedCaptureEntry(context);
+  }
+
+  /// 灵动岛点击「详情编辑」带草稿跳入完整记账页。
+  Future<void> _openAutoCaptureDraft(AiEntryDraft draft) async {
+    if (!mounted) {
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (context) => EntryDetailPage(
+          initialAmount: draft.amount,
+          initialAccountId: draft.accountId.isEmpty ? null : draft.accountId,
+          initialDraft: draft,
+        ),
+      ),
+    );
   }
 }
 

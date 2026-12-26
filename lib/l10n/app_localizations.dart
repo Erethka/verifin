@@ -6667,6 +6667,366 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'从头读取服务器账单，相同编号会更新已有记录。已在手机删除的远程账单会再次导入。适用于服务器恢复备份后的重新同步。'**
   String get museSyncReloadHint;
+
+  /// No description provided for @autoCaptureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动识账（灵动岛）'**
+  String get autoCaptureTitle;
+
+  /// No description provided for @autoCaptureSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'微信 / 支付宝付款后顶部弹确认胶囊'**
+  String get autoCaptureSubtitle;
+
+  /// No description provided for @autoCaptureIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'在微信或支付宝付款成功后，纯本地识别金额与商户并在屏幕顶部弹出灵动岛胶囊。只有点击「✓ 确认」才会写入账本，忽略或超时绝不静默入账。'**
+  String get autoCaptureIntro;
+
+  /// No description provided for @autoCaptureSectionSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'采集开关'**
+  String get autoCaptureSectionSwitch;
+
+  /// No description provided for @autoCaptureMasterLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用自动识账'**
+  String get autoCaptureMasterLabel;
+
+  /// No description provided for @autoCaptureMasterDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后监听已勾选支付应用的付款结果页与动账通知'**
+  String get autoCaptureMasterDesc;
+
+  /// No description provided for @autoCaptureWechatLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'微信支付'**
+  String get autoCaptureWechatLabel;
+
+  /// No description provided for @autoCaptureWechatDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别微信支付成功页、收款助手与支付凭证通知'**
+  String get autoCaptureWechatDesc;
+
+  /// No description provided for @autoCaptureAlipayLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'支付宝'**
+  String get autoCaptureAlipayLabel;
+
+  /// No description provided for @autoCaptureAlipayDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别支付宝付款成功页与动账推送通知'**
+  String get autoCaptureAlipayDesc;
+
+  /// No description provided for @autoCaptureTestButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送模拟支付弹窗'**
+  String get autoCaptureTestButton;
+
+  /// No description provided for @autoCaptureTestHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'无需实际付款，直接测试灵动岛弹出、展开改分类与确认落账'**
+  String get autoCaptureTestHint;
+
+  /// No description provided for @autoCaptureTestSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已弹出模拟灵动岛，请点击屏幕顶部胶囊体验确认流程'**
+  String get autoCaptureTestSent;
+
+  /// No description provided for @autoCaptureTestNeedOverlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先授予「悬浮窗」权限后再测试灵动岛弹窗'**
+  String get autoCaptureTestNeedOverlay;
+
+  /// No description provided for @autoCaptureSectionPermissions.
+  ///
+  /// In zh, this message translates to:
+  /// **'权限与运行状态'**
+  String get autoCaptureSectionPermissions;
+
+  /// No description provided for @autoCapturePermAccessibility.
+  ///
+  /// In zh, this message translates to:
+  /// **'无障碍服务（主通道）'**
+  String get autoCapturePermAccessibility;
+
+  /// No description provided for @autoCapturePermAccessibilityDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取微信/支付宝支付成功页文字，不读取密码框'**
+  String get autoCapturePermAccessibilityDesc;
+
+  /// No description provided for @autoCapturePermNls.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知使用权（兜底通道）'**
+  String get autoCapturePermNls;
+
+  /// No description provided for @autoCapturePermNlsDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'捕获支付宝推送、微信收款及自动扣费通知'**
+  String get autoCapturePermNlsDesc;
+
+  /// No description provided for @autoCapturePermOverlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'顶部悬浮窗权限'**
+  String get autoCapturePermOverlay;
+
+  /// No description provided for @autoCapturePermOverlayDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'用于在屏幕顶部弹出灵动岛确认胶囊'**
+  String get autoCapturePermOverlayDesc;
+
+  /// No description provided for @autoCapturePermBattery.
+  ///
+  /// In zh, this message translates to:
+  /// **'忽略电池优化'**
+  String get autoCapturePermBattery;
+
+  /// No description provided for @autoCapturePermBatteryDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'防止系统息屏后杀掉无障碍与通知监听服务'**
+  String get autoCapturePermBatteryDesc;
+
+  /// No description provided for @autoCaptureStatusActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行中'**
+  String get autoCaptureStatusActive;
+
+  /// No description provided for @autoCaptureStatusDormant.
+  ///
+  /// In zh, this message translates to:
+  /// **'已授权·休眠中'**
+  String get autoCaptureStatusDormant;
+
+  /// No description provided for @autoCaptureStatusGranted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已授权'**
+  String get autoCaptureStatusGranted;
+
+  /// No description provided for @autoCaptureStatusMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'未开启'**
+  String get autoCaptureStatusMissing;
+
+  /// No description provided for @autoCaptureRebindNls.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新连接通知服务'**
+  String get autoCaptureRebindNls;
+
+  /// No description provided for @autoCaptureRebindNlsDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已向系统请求重连通知监听服务'**
+  String get autoCaptureRebindNlsDone;
+
+  /// No description provided for @autoCaptureSectionOriginOs.
+  ///
+  /// In zh, this message translates to:
+  /// **'iQOO / OriginOS 保活指引'**
+  String get autoCaptureSectionOriginOs;
+
+  /// No description provided for @autoCaptureOriginOsExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看 4 步设置，避免系统杀后台或识别不到'**
+  String get autoCaptureOriginOsExpand;
+
+  /// No description provided for @autoCaptureOriginOsStep1Title.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 侧载解除「受限设置」（OriginOS 5+ 必做）'**
+  String get autoCaptureOriginOsStep1Title;
+
+  /// No description provided for @autoCaptureOriginOsStep1Body.
+  ///
+  /// In zh, this message translates to:
+  /// **'若无障碍或通知开关显示灰显/受限：点下方「打开应用信息」→ 右上角「⋮」→「允许受限设置」并验证锁屏密码，再回来开启无障碍。'**
+  String get autoCaptureOriginOsStep1Body;
+
+  /// No description provided for @autoCaptureOriginOsStep2Title.
+  ///
+  /// In zh, this message translates to:
+  /// **'2. 允许自启动与关联启动'**
+  String get autoCaptureOriginOsStep2Title;
+
+  /// No description provided for @autoCaptureOriginOsStep2Body.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入系统「应用管理 → VeriFin → 权限 → 自启动 / 关联启动」全部开启，避免重启或切应用后采集服务掉线。'**
+  String get autoCaptureOriginOsStep2Body;
+
+  /// No description provided for @autoCaptureOriginOsStep3Title.
+  ///
+  /// In zh, this message translates to:
+  /// **'3. 耗电管理设为「允许后台高耗电」'**
+  String get autoCaptureOriginOsStep3Title;
+
+  /// No description provided for @autoCaptureOriginOsStep3Body.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入「应用信息 → 耗电管理 → 后台耗电管理」，选择「允许后台高耗电」或「无限制」。'**
+  String get autoCaptureOriginOsStep3Body;
+
+  /// No description provided for @autoCaptureOriginOsStep4Title.
+  ///
+  /// In zh, this message translates to:
+  /// **'4. 最近任务卡片下滑加锁'**
+  String get autoCaptureOriginOsStep4Title;
+
+  /// No description provided for @autoCaptureOriginOsStep4Body.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开手机多任务列表，找到 VeriFin 卡片下拉或点顶部菜单「锁定」，防止一键清理内存时清掉服务。'**
+  String get autoCaptureOriginOsStep4Body;
+
+  /// No description provided for @autoCaptureOpenAppInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开 VeriFin 应用信息'**
+  String get autoCaptureOpenAppInfo;
+
+  /// No description provided for @autoCaptureSectionDiagnostics.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时抓取诊断日志（最近 20 条）'**
+  String get autoCaptureSectionDiagnostics;
+
+  /// No description provided for @autoCaptureDiagEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无捕获记录。开启权限后点上方「发送模拟支付弹窗」或实际支付一笔，即可在此看到原始抓包与匹配详情。'**
+  String get autoCaptureDiagEmpty;
+
+  /// No description provided for @autoCaptureDiagRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get autoCaptureDiagRefresh;
+
+  /// No description provided for @autoCaptureDiagCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制日志'**
+  String get autoCaptureDiagCopy;
+
+  /// No description provided for @autoCaptureDiagCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制诊断日志到剪贴板'**
+  String get autoCaptureDiagCopied;
+
+  /// No description provided for @autoCaptureDiagClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get autoCaptureDiagClear;
+
+  /// No description provided for @autoCaptureDiagClearConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定清空最近 20 条自动识账诊断日志并重置 60 秒去重缓存？'**
+  String get autoCaptureDiagClearConfirm;
+
+  /// No description provided for @autoCaptureDiagCleared.
+  ///
+  /// In zh, this message translates to:
+  /// **'已清空诊断日志'**
+  String get autoCaptureDiagCleared;
+
+  /// No description provided for @autoCaptureStatusMatched.
+  ///
+  /// In zh, this message translates to:
+  /// **'已弹窗'**
+  String get autoCaptureStatusMatched;
+
+  /// No description provided for @autoCaptureStatusConfirmed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已记账'**
+  String get autoCaptureStatusConfirmed;
+
+  /// No description provided for @autoCaptureStatusDismissed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已忽略'**
+  String get autoCaptureStatusDismissed;
+
+  /// No description provided for @autoCaptureStatusDeduped.
+  ///
+  /// In zh, this message translates to:
+  /// **'60s去重'**
+  String get autoCaptureStatusDeduped;
+
+  /// No description provided for @autoCaptureStatusIgnored.
+  ///
+  /// In zh, this message translates to:
+  /// **'已过滤'**
+  String get autoCaptureStatusIgnored;
+
+  /// No description provided for @autoCaptureStatusError.
+  ///
+  /// In zh, this message translates to:
+  /// **'异常'**
+  String get autoCaptureStatusError;
+
+  /// No description provided for @autoCaptureChannelAccessibility.
+  ///
+  /// In zh, this message translates to:
+  /// **'页面节点'**
+  String get autoCaptureChannelAccessibility;
+
+  /// No description provided for @autoCaptureChannelNotification.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知栏'**
+  String get autoCaptureChannelNotification;
+
+  /// No description provided for @autoCaptureChannelMock.
+  ///
+  /// In zh, this message translates to:
+  /// **'模拟'**
+  String get autoCaptureChannelMock;
+
+  /// No description provided for @autoCaptureSourceWechat.
+  ///
+  /// In zh, this message translates to:
+  /// **'微信'**
+  String get autoCaptureSourceWechat;
+
+  /// No description provided for @autoCaptureSourceAlipay.
+  ///
+  /// In zh, this message translates to:
+  /// **'支付宝'**
+  String get autoCaptureSourceAlipay;
+
+  /// No description provided for @autoCaptureSavedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'灵动岛已记账：{merchant} {amount}'**
+  String autoCaptureSavedToast(String merchant, String amount);
 }
 
 class _AppLocalizationsDelegate

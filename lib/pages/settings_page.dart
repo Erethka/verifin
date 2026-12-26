@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/app_theme.dart';
 import '../app/app_version.dart';
+import '../app/auto_capture_bridge.dart';
 import '../app/build_config.dart';
 import '../app/common_widgets.dart';
 import '../app/legal_content.dart';
@@ -12,6 +13,7 @@ import '../app/muse_sync_bridge.dart';
 import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
 import 'ai_settings_page.dart';
+import 'auto_capture_settings_page.dart';
 import 'muse_sync_settings_page.dart';
 import 'app_lock_page.dart';
 import 'legal_pages.dart';
@@ -169,6 +171,21 @@ class SettingsPage extends StatelessWidget {
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(
                             builder: (_) => const MuseSyncSettingsPage(),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (AutoCaptureBridge.supported) ...[
+                      const Divider(height: 1),
+                      SettingsRow(
+                        icon: Icons.bolt_rounded,
+                        title: AppLocalizations.of(context).autoCaptureTitle,
+                        trailing:
+                            '${AppLocalizations.of(context).autoCaptureSourceWechat} / ${AppLocalizations.of(context).autoCaptureSourceAlipay}',
+                        trailingIcon: Icons.chevron_right,
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AutoCaptureSettingsPage(),
                           ),
                         ),
                       ),

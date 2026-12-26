@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app/app_theme.dart';
+import 'app/auto_capture_bridge.dart';
 import 'app/backup/backup_coordinator.dart';
 import 'app/home_widget_service.dart';
 import 'app/l10n_outside_context.dart';
@@ -181,6 +182,9 @@ class _VeriFinAppState extends State<VeriFinApp> with WidgetsBindingObserver {
   late final VeriFinController _controller = widget.controller;
   final NotificationScheduler _notifications = NotificationScheduler();
   late final MuseSyncCoordinator _museSync = MuseSyncCoordinator(_controller);
+  late final AutoCaptureCoordinator _autoCapture = AutoCaptureCoordinator(
+    _controller,
+  );
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
 
@@ -193,6 +197,7 @@ class _VeriFinAppState extends State<VeriFinApp> with WidgetsBindingObserver {
     // 落库失败时弹出「保存失败」提示，避免用户以为已保存。
     _controller.onPersistError = _handlePersistError;
     unawaited(_museSync.start());
+    unawaited(_autoCapture.start());
     // 应用锁开关变化时同步 FLAG_SECURE；开屏按当前状态对齐一次。
     _controller.onAppLockChanged = _handleAppLockChanged;
     AppSecurityBridge.setSecureFlag(_controller.appLockEnabled);
@@ -236,6 +241,7 @@ class _VeriFinAppState extends State<VeriFinApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_museSync.sync());
+      unawaited(_autoCapture.checkPendingEditDraft());
       // 顺序约束：先补记到期的周期交易，再备份 / 推送小组件——顺序颠倒会把
       // 补记前的旧数据备份出去、推到桌面小组件上。
       _controller.applyDueRecurring(DateTime.now());
@@ -261,6 +267,7 @@ class _VeriFinAppState extends State<VeriFinApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _museSync.dispose();
+    _autoCapture.dispose();
     if (_controller.onEntryAdded == _handleEntryAdded) {
       _controller.onEntryAdded = null;
     }

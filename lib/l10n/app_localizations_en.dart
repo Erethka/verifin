@@ -3710,4 +3710,210 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get museSyncReloadHint =>
       'Read all server bills again. Matching IDs update existing entries. Remote bills deleted on this phone will be imported again. Use this after restoring a server backup.';
+
+  @override
+  String get autoCaptureTitle => 'Auto Capture (Dynamic Island)';
+
+  @override
+  String get autoCaptureSubtitle =>
+      'Confirm WeChat & Alipay bills from a top pill';
+
+  @override
+  String get autoCaptureIntro =>
+      'Detects payment amount and merchant locally on WeChat or Alipay completion screens and shows a top Dynamic Island capsule. Entries are saved only when you tap Confirm; dismissing or timing out never records silently.';
+
+  @override
+  String get autoCaptureSectionSwitch => 'Capture switches';
+
+  @override
+  String get autoCaptureMasterLabel => 'Enable auto capture';
+
+  @override
+  String get autoCaptureMasterDesc =>
+      'Monitor payment result screens and notifications for selected apps';
+
+  @override
+  String get autoCaptureWechatLabel => 'WeChat Pay';
+
+  @override
+  String get autoCaptureWechatDesc =>
+      'Detect WeChat payment completion screens and payment notifications';
+
+  @override
+  String get autoCaptureAlipayLabel => 'Alipay';
+
+  @override
+  String get autoCaptureAlipayDesc =>
+      'Detect Alipay payment completion screens and transaction alerts';
+
+  @override
+  String get autoCaptureTestButton => 'Send simulated payment pill';
+
+  @override
+  String get autoCaptureTestHint =>
+      'Test the Dynamic Island popup, category switching, and confirmation without spending money';
+
+  @override
+  String get autoCaptureTestSent =>
+      'Simulated Dynamic Island shown at the top of the screen';
+
+  @override
+  String get autoCaptureTestNeedOverlay =>
+      'Grant Overlay permission first to test the Dynamic Island popup';
+
+  @override
+  String get autoCaptureSectionPermissions => 'Permissions & liveness';
+
+  @override
+  String get autoCapturePermAccessibility => 'Accessibility service (Primary)';
+
+  @override
+  String get autoCapturePermAccessibilityDesc =>
+      'Reads WeChat/Alipay payment result screens; never touches password inputs';
+
+  @override
+  String get autoCapturePermNls => 'Notification access (Fallback)';
+
+  @override
+  String get autoCapturePermNlsDesc =>
+      'Captures Alipay alerts, WeChat receipts, and auto-debit notifications';
+
+  @override
+  String get autoCapturePermOverlay => 'Display over other apps';
+
+  @override
+  String get autoCapturePermOverlayDesc =>
+      'Shows the top Dynamic Island confirmation capsule';
+
+  @override
+  String get autoCapturePermBattery => 'Ignore battery optimizations';
+
+  @override
+  String get autoCapturePermBatteryDesc =>
+      'Keeps capture services alive in the background';
+
+  @override
+  String get autoCaptureStatusActive => 'Running';
+
+  @override
+  String get autoCaptureStatusDormant => 'Enabled · Dormant';
+
+  @override
+  String get autoCaptureStatusGranted => 'Granted';
+
+  @override
+  String get autoCaptureStatusMissing => 'Not enabled';
+
+  @override
+  String get autoCaptureRebindNls => 'Reconnect notification listener';
+
+  @override
+  String get autoCaptureRebindNlsDone =>
+      'Requested system to reconnect notification listener';
+
+  @override
+  String get autoCaptureSectionOriginOs => 'iQOO / OriginOS keep-alive guide';
+
+  @override
+  String get autoCaptureOriginOsExpand =>
+      '4 steps to prevent background killing or restricted settings';
+
+  @override
+  String get autoCaptureOriginOsStep1Title =>
+      '1. Allow Restricted Settings (OriginOS 5+)';
+
+  @override
+  String get autoCaptureOriginOsStep1Body =>
+      'If Accessibility or Notification access is grayed out: tap Open App Info below -> top-right menu -> Allow restricted settings, unlock, then enable Accessibility.';
+
+  @override
+  String get autoCaptureOriginOsStep2Title =>
+      '2. Enable Auto-start & Associated startup';
+
+  @override
+  String get autoCaptureOriginOsStep2Body =>
+      'In System App Management -> VeriFin -> Permissions, turn on Auto-start and Associated startup so capture services stay active.';
+
+  @override
+  String get autoCaptureOriginOsStep3Title =>
+      '3. Allow high background battery usage';
+
+  @override
+  String get autoCaptureOriginOsStep3Body =>
+      'In App Info -> Battery -> Background power consumption management, allow high background power usage or Unrestricted.';
+
+  @override
+  String get autoCaptureOriginOsStep4Title => '4. Lock VeriFin in Recents';
+
+  @override
+  String get autoCaptureOriginOsStep4Body =>
+      'Open Recent Apps and lock the VeriFin card so memory cleanup will not stop background listeners.';
+
+  @override
+  String get autoCaptureOpenAppInfo => 'Open VeriFin App Info';
+
+  @override
+  String get autoCaptureSectionDiagnostics =>
+      'Live capture diagnostics (last 20)';
+
+  @override
+  String get autoCaptureDiagEmpty =>
+      'No capture events yet. Enable permissions and tap Send simulated payment pill or make a payment to inspect raw captures here.';
+
+  @override
+  String get autoCaptureDiagRefresh => 'Refresh';
+
+  @override
+  String get autoCaptureDiagCopy => 'Copy logs';
+
+  @override
+  String get autoCaptureDiagCopied => 'Diagnostics copied to clipboard';
+
+  @override
+  String get autoCaptureDiagClear => 'Clear';
+
+  @override
+  String get autoCaptureDiagClearConfirm =>
+      'Clear the last 20 capture diagnostic logs and reset the 60s deduplication cache?';
+
+  @override
+  String get autoCaptureDiagCleared => 'Diagnostic logs cleared';
+
+  @override
+  String get autoCaptureStatusMatched => 'Shown';
+
+  @override
+  String get autoCaptureStatusConfirmed => 'Saved';
+
+  @override
+  String get autoCaptureStatusDismissed => 'Dismissed';
+
+  @override
+  String get autoCaptureStatusDeduped => 'Dedup 60s';
+
+  @override
+  String get autoCaptureStatusIgnored => 'Filtered';
+
+  @override
+  String get autoCaptureStatusError => 'Error';
+
+  @override
+  String get autoCaptureChannelAccessibility => 'Screen';
+
+  @override
+  String get autoCaptureChannelNotification => 'Notification';
+
+  @override
+  String get autoCaptureChannelMock => 'Mock';
+
+  @override
+  String get autoCaptureSourceWechat => 'WeChat';
+
+  @override
+  String get autoCaptureSourceAlipay => 'Alipay';
+
+  @override
+  String autoCaptureSavedToast(String merchant, String amount) {
+    return 'Saved from Dynamic Island: $merchant $amount';
+  }
 }
