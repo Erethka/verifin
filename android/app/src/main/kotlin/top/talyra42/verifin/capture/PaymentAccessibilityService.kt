@@ -40,6 +40,7 @@ class PaymentAccessibilityService : AccessibilityService() {
 
     private var currentClassName: String = ""
     private var pendingDraft: PendingFlowDraft? = null
+    private var lastPrepareScanAtMs: Long = 0L
     private var lastMatchedAtMs: Long = 0L
     private var lastOcrAtMs: Long = 0L
     private var ocrInFlight: Boolean = false
@@ -59,8 +60,10 @@ class PaymentAccessibilityService : AccessibilityService() {
         }
 
         val eventType = event.eventType
+        val isPrepare = pkg == PaymentBillParser.PKG_WECHAT && isWechatPrepareClass(currentClassName)
         if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            !(isPrepare && eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED)
         ) {
             return
         }
@@ -72,6 +75,21 @@ class PaymentAccessibilityService : AccessibilityService() {
                 currentClassName = cls
                 handleActivityTransition(pkg, prevClass, cls)
             }
+        }
+
+        // 在发红包 / 转账准备页实时轻量抓取金额（80ms 节流，不等 350ms，避免用户点“塞钱进红包”太快被取消）。
+        if (pkg == PaymentBillParser.PKG_WECHAT && isWechatPrepareClass(currentClassName)) {
+            val now = System.currentTimeMillis()
+            if (now - lastPrepareScanAtMs >= 80L) {
+                lastPrepareScanAtMs = now
+                try {
+                    val prepareTexts = collectVisibleNonPasswordTexts(pkg)
+                    updatePendingDraftFromPreparePage(currentClassName, prepareTexts, now)
+                } catch (_: Exception) {
+                    // ignore
+                }
+            }
+            return
         }
 
         // 350ms 防抖：等支付页动画和金额数字渲染完整再采集。
@@ -88,20 +106,30 @@ class PaymentAccessibilityService : AccessibilityService() {
         val draft = pendingDraft
 
         // 1. 从发红包/转账准备页进入微信收银台（UIPageFragmentActivity / WalletPayUI）
-        if (draft != null && now - draft.createdAtMs <= DRAFT_TTL_MS && isWechatCashierClass(nextClass)) {
-            if (draft.enteredCashierAtMs == 0L) {
-                draft.enteredCashierAtMs = now
+        if (isWechatCashierClass(nextClass)) {
+            if (draft != null && now - draft.createdAtMs <= DRAFT_TTL_MS) {
+                if (draft.enteredCashierAtMs == 0L) {
+                    draft.enteredCashierAtMs = now
+                }
+            } else if (isWechatPrepareClass(prevClass)) {
+                AutoCaptureRuntime.recordDiagnosticInfo(
+                    context = this,
+                    packageName = pkg,
+                    status = "ignored",
+                    reason = "prepare_amount_missing:${shortClassName(prevClass)}",
+                    rawSummary = "entered ${shortClassName(nextClass)} without draft amount",
+                )
             }
             return
         }
 
-        // 2. 经收银台验证后回到聊天主界面（微信发红包不会弹“支付成功”页，而是直接退回聊天页）
+        // 2. 经收银台验证后回到聊天主界面（微信发红包会先闪回 LuckyMoneyNewPrepareUI 再回 ChattingMainUI）
         if (draft != null &&
             draft.enteredCashierAtMs > 0L &&
             isWechatChatClass(nextClass) &&
             now - draft.enteredCashierAtMs >= MIN_CASHIER_STAY_MS &&
             now - draft.enteredCashierAtMs <= DRAFT_TTL_MS &&
-            now - lastMatchedAtMs > 8_000L
+            now - lastMatchedAtMs > 6_000L
         ) {
             pendingDraft = null
             // 仅弹出灵动岛让用户点「✓ 确认」，若用户中途取消点「✕」忽略即可，绝不误记账。
@@ -189,6 +217,16 @@ class PaymentAccessibilityService : AccessibilityService() {
         texts: List<String>,
         now: Long,
     ) {
+        // 关键：发红包付完款后会短暂闪回 LuckyMoneyNewPrepareUI（约 100ms）再回到 ChattingMainUI。
+        // 若当前草稿已经进入过收银台，在 3 秒内绝不覆盖清空 enteredCashierAtMs！
+        val existing = pendingDraft
+        if (existing != null &&
+            existing.enteredCashierAtMs > 0L &&
+            now - existing.enteredCashierAtMs < 20_000L
+        ) {
+            return
+        }
+
         val cents = PaymentBillParser.extractDraftAmountCents(texts) ?: return
         val isRedPacket = activityClass.contains("LuckyMoney", ignoreCase = true)
         val kind = if (isRedPacket) "red_packet" else "transfer"
@@ -319,6 +357,10 @@ class PaymentAccessibilityService : AccessibilityService() {
                         )
                         recognizer.process(image)
                             .addOnSuccessListener { visionText ->
+                                // 若异步 OCR 返回时界面已回到微信聊天页，不再拿聊天页内容参与解析，避免聊天文本进入诊断日志。
+                                if (isWechatChatClass(currentClassName)) {
+                                    return@addOnSuccessListener
+                                }
                                 val ocrLines = visionText.textBlocks.flatMap { block ->
                                     block.lines.map { it.text.trim() }
                                 }.filter { it.isNotEmpty() }

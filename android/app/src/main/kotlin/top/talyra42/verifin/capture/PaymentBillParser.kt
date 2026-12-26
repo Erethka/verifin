@@ -696,12 +696,27 @@ object PaymentBillParser {
 
     /**
      * 从发红包页 / 转账准备页提取当前填写的金额（仅用于状态机暂存，不直接触发记账）。
+     * 兼容带货币符号（¥0.01）、独立小数（0.01）以及纯整数金额输入（如发 5 元 / 50 元 / 200 元红包）。
      */
     fun extractDraftAmountCents(rawNodes: List<String>): Long? {
         val nodes = rawNodes.map { normalizeText(it) }.filter { it.isNotEmpty() }
         if (nodes.isEmpty()) return null
         val joined = nodes.joinToString("\n")
-        return extractAmountFromNodes(nodes, joined)
+        extractAmountFromNodes(nodes, joined)?.let { return it }
+
+        // 发红包页 EditText 常只显示纯数字（例如 "0.01"、"5"、"200"）
+        val plainAmountRegex = Regex("""^([0-9]{1,5}(?:\.[0-9]{1,2})?)$""")
+        for (i in nodes.indices) {
+            val node = nodes[i]
+            val m = plainAmountRegex.matchEntire(node) ?: continue
+            val prev = nodes.getOrNull(i - 1) ?: ""
+            // 跳过“红包个数”输入项（仅在前面明确是“个数”时跳过）
+            if (prev.contains("个数")) continue
+            val cents = parseAmountToCents(m.groupValues[1]) ?: continue
+            // 排除明显误抓的 0
+            if (cents > 0L) return cents
+        }
+        return null
     }
 
     /**
