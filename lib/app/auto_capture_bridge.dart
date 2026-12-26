@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/services.dart';
 
 import 'ai/ai_entry_parser.dart';
@@ -317,7 +317,7 @@ class AutoCaptureBridge {
             .map(
               (c) => <String, Object?>{
                 'id': c.id,
-                'name': c.name,
+                'name': c.label,
                 'type': c.type.storageValue,
               },
             )
@@ -461,7 +461,7 @@ class AutoCaptureCoordinator {
     final defaultId = controller.defaultAccountId;
     final hash = Object.hash(
       defaultId,
-      Object.hashAll(categories.map((c) => '${c.id}:${c.name}:${c.type}')),
+      Object.hashAll(categories.map((c) => '${c.id}:${c.label}:${c.type}')),
       Object.hashAll(accounts.map((a) => '${a.id}:${a.name}')),
     );
     if (!force && hash == _lastCatalogHash) return;
