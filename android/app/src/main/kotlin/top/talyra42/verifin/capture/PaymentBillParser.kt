@@ -92,10 +92,12 @@ object PaymentBillParser {
         "忘记密码",
         "指纹支付",
         "面容支付",
+        "验证指纹",
         "确认支付",
         "确认付款",
         "立即支付",
         "立即付款",
+        "塞钱进红包",
         "向商家付款",
         "付款码",
         "二维码收款",
@@ -118,11 +120,22 @@ object PaymentBillParser {
     private val accessibilitySuccessKeywords = listOf(
         "支付成功",
         "付款成功",
+        "交易成功",
         "转账成功",
+        "支付完成",
+        "付款完成",
+        "已支付",
+        "已付款",
         "已收款",
         "收款成功",
         "已存入零钱",
         "扣款成功",
+        "确认收款",
+        "待对方收款",
+        "等待对方收款",
+        "待对方确认",
+        "已发起转账",
+        "已转账",
     )
 
     // 通知栏强干扰/营销屏蔽词。
@@ -190,7 +203,16 @@ object PaymentBillParser {
     private val expenseOverrideKeywords = listOf(
         "支付成功",
         "付款成功",
+        "交易成功",
+        "转账成功",
+        "支付完成",
+        "付款完成",
         "扣款成功",
+        "确认收款",
+        "待对方收款",
+        "等待对方收款",
+        "已发起转账",
+        "已转账",
         "向商家付款",
         "付款给",
         "消费",
@@ -553,6 +575,24 @@ object PaymentBillParser {
         payChannel: String,
         sourceApp: String,
     ): String {
+        val joined = nodes.joinToString("\n")
+        // 0. 微信转账专属文案：“待张三确认收款” / “等待张三收款” / “转账给张三”
+        val transferPatterns = listOf(
+            Regex("""待\s*([^\n]{1,20}?)\s*确认收款"""),
+            Regex("""等待\s*([^\n]{1,20}?)\s*收款"""),
+            Regex("""转账给\s*([^\n]{1,20})"""),
+            Regex("""付款给\s*([^\n]{1,20})"""),
+        )
+        for (regex in transferPatterns) {
+            val peer = regex.find(joined)?.groupValues?.getOrNull(1)?.trim()
+            if (!peer.isNullOrBlank() && peer != "对方" && peer.length <= 20) {
+                return "转账给 $peer"
+            }
+        }
+        if (joined.contains("确认收款") || joined.contains("已转账") || joined.contains("转账成功")) {
+            return if (sourceApp == SOURCE_WECHAT) "微信转账" else "支付宝转账"
+        }
+
         // 1. 显式标签配对（如 ["收款方", "瑞幸咖啡"] 或 "收款方：瑞幸咖啡"）
         for (i in nodes.indices) {
             val node = nodes[i]
@@ -653,6 +693,26 @@ object PaymentBillParser {
 
     private fun buildSummary(nodes: List<String>): String =
         nodes.take(18).joinToString(" | ").take(220)
+
+    /**
+     * 从发红包页 / 转账准备页提取当前填写的金额（仅用于状态机暂存，不直接触发记账）。
+     */
+    fun extractDraftAmountCents(rawNodes: List<String>): Long? {
+        val nodes = rawNodes.map { normalizeText(it) }.filter { it.isNotEmpty() }
+        if (nodes.isEmpty()) return null
+        val joined = nodes.joinToString("\n")
+        return extractAmountFromNodes(nodes, joined)
+    }
+
+    /**
+     * 从转账输入页提取收款对象名称（例如“转账给 张三”或标题下方联系人名）。
+     */
+    fun extractTransferPeer(rawNodes: List<String>): String? {
+        val joined = rawNodes.map { normalizeText(it) }.joinToString("\n")
+        val m = Regex("""(?:向|转账给|付款给)\s*([^\n(（]{1,20})""").find(joined)
+        val peer = m?.groupValues?.getOrNull(1)?.trim()
+        return peer?.takeIf { it.isNotBlank() && it != "好友" && !it.contains("转账") }
+    }
 
     fun formatSignedAmount(type: String, amountCents: Long): String {
         val prefix = if (type == "income") "+¥" else "-¥"

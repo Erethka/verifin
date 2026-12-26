@@ -187,6 +187,71 @@ object AutoCaptureRuntime {
         handleOutcome(context, packageName, PaymentBillParser.CHANNEL_ACCESSIBILITY, outcome)
     }
 
+    fun handleAccessibilityOutcome(
+        context: Context,
+        packageName: String,
+        outcome: ParseOutcome,
+        logIgnored: Boolean = true,
+        classHint: String = "",
+    ) {
+        if (!isFlavorSupported(context)) return
+        val decorated = when (outcome) {
+            is ParseOutcome.Matched -> outcome
+            is ParseOutcome.Ignored -> {
+                if (!logIgnored) return
+                val reason = if (classHint.isNotBlank()) "${outcome.reason} ($classHint)" else outcome.reason
+                ParseOutcome.Ignored(reason, outcome.rawSummary)
+            }
+        }
+        handleOutcome(context, packageName, PaymentBillParser.CHANNEL_ACCESSIBILITY, decorated)
+    }
+
+    fun recordDiagnosticInfo(
+        context: Context,
+        packageName: String,
+        status: String,
+        reason: String,
+        rawSummary: String,
+    ) {
+        val app = context.applicationContext
+        val sourceApp = PaymentBillParser.sourceAppForPackage(packageName) ?: packageName
+        CaptureDiagnosticsStore.record(
+            app,
+            CaptureDiagnosticRecord(
+                timestampMs = System.currentTimeMillis(),
+                sourceApp = sourceApp,
+                channel = PaymentBillParser.CHANNEL_ACCESSIBILITY,
+                status = status,
+                reason = reason,
+                rawSummary = rawSummary,
+            ),
+        )
+    }
+
+    fun presentParsedBill(context: Context, bill: ParsedPaymentBill): Boolean {
+        if (!isFlavorSupported(context)) return false
+        val app = context.applicationContext
+        if (deduplicator.isDuplicate(bill)) {
+            CaptureDiagnosticsStore.record(
+                app,
+                CaptureDiagnosticRecord(
+                    timestampMs = bill.timestampMs,
+                    sourceApp = bill.sourceApp,
+                    channel = bill.channel,
+                    status = "deduped",
+                    reason = "dedup_60s",
+                    rawSummary = bill.rawSummary,
+                    amount = bill.amount,
+                    merchant = bill.merchant,
+                    type = bill.type,
+                    payChannel = bill.payChannel,
+                ),
+            )
+            return false
+        }
+        return presentBillIsland(app, bill)
+    }
+
     fun onNotificationCaptured(context: Context, packageName: String, title: String, content: String) {
         if (!isFlavorSupported(context)) return
         val outcome = PaymentBillParser.parseNotification(packageName, title, content)

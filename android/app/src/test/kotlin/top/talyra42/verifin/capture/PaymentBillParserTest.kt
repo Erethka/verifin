@@ -113,6 +113,27 @@ class PaymentBillParserTest {
     }
 
     @Test
+    fun parsesWechatPersonalTransferResultPage() {
+        val nodes = listOf(
+            "待张三确认收款",
+            "¥",
+            "0.01",
+            "转账时间",
+            "完成",
+        )
+        val outcome = PaymentBillParser.parseAccessibilityNodes(
+            packageName = PaymentBillParser.PKG_WECHAT,
+            rawNodes = nodes,
+            timestampMs = 3_000L,
+        )
+        assertTrue(outcome is ParseOutcome.Matched)
+        val bill = (outcome as ParseOutcome.Matched).bill
+        assertEquals(1L, bill.amountCents)
+        assertEquals("expense", bill.type)
+        assertEquals("转账给 张三", bill.merchant)
+    }
+
+    @Test
     fun deduplicatesSameBillWithinSixtySeconds() {
         var now = 10_000L
         val dedup = BillDeduplicator(windowMs = 60_000L, clockMs = { now })
